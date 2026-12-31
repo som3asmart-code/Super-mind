@@ -170,6 +170,7 @@ export function SpeedTests({
   );
 
   // Flash Anzan runtime state
+  const [flashLayout, setFlashLayout] = useState<'column' | 'flash'>('column');
   const [flashPhase, setFlashPhase] = useState<FlashPhase>('idle');
   const [flashSequence, setFlashSequence] = useState<number[]>([]);
   const [flashAnswer, setFlashAnswer] = useState(0);
@@ -202,8 +203,6 @@ export function SpeedTests({
   const quizAttemptsRef = useRef(0);
   const selectedAgeRef = useRef(selectedAge);
   const onRecordResultRef = useRef(onRecordResult);
-  const flashInputRef = useRef<HTMLInputElement>(null);
-  const quizInputRef = useRef<HTMLInputElement>(null);
 
   selectedAgeRef.current = selectedAge;
   onRecordResultRef.current = onRecordResult;
@@ -278,7 +277,6 @@ export function SpeedTests({
         setFlashPhase('answer');
         setFlashDisplayVal('؟');
         setFlashDisplaySign('neutral');
-        setTimeout(() => flashInputRef.current?.focus(), 60);
         return;
       }
 
@@ -358,7 +356,6 @@ export function SpeedTests({
     setQuizFeedback('none');
     setQuizInput('');
     setQuizCurrent(createAgeQuizQuestion(ageAtStart));
-    setTimeout(() => quizInputRef.current?.focus(), 60);
 
     quizIntervalRef.current = window.setInterval(() => {
       setQuizTimeLeft((prev) => {
@@ -425,15 +422,53 @@ export function SpeedTests({
 
     setQuizInput('');
     setQuizCurrent(createAgeQuizQuestion(selectedAgeRef.current));
-    quizInputRef.current?.focus();
   };
+
+  // Allow desktop physical keyboard typing without triggering mobile virtual keyboard
+  useEffect(() => {
+    const activeFlashAnswer = mode === 'flash' && flashPhase === 'answer';
+    const activeQuiz = mode === 'quiz' && quizRunning;
+    if (!activeFlashAnswer && !activeQuiz) return;
+
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      ) {
+        if (!target.hasAttribute('data-exam-display')) return;
+      }
+      if (/^[0-9]$/.test(e.key)) {
+        if (activeFlashAnswer) {
+          setFlashInput((p) => (p.length < 10 ? p + e.key : p));
+        } else {
+          setQuizInput((p) => (p.length < 10 ? p + e.key : p));
+        }
+      } else if (e.key === 'Backspace') {
+        if (activeFlashAnswer) {
+          setFlashInput((p) => p.slice(0, -1));
+        } else {
+          setQuizInput((p) => p.slice(0, -1));
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeFlashAnswer) {
+          submitFlashAnswer();
+        } else {
+          submitQuizAnswer();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const flashProgress =
     flashSequence.length > 0 ? Math.round((flashStep / flashSequence.length) * 100) : 0;
 
-  const sequenceFormatted = flashSequence
-    .map((v, idx) => (idx === 0 ? `${v}` : v > 0 ? `+${v}` : `${v}`))
-    .join('  ');
+  const formatSignedRow = (v: number, idx: number) =>
+    idx === 0 && v >= 0 ? `${v}` : v > 0 ? `+${v}` : `−${Math.abs(v)}`;
 
   const quizAccuracy =
     quizAttempts > 0 ? Math.round((quizScore / quizAttempts) * 100) : 0;
@@ -731,6 +766,37 @@ export function SpeedTests({
                 </p>
               </div>
             </div>
+
+            {/* Display Layout Toggle: Vertical Stacked Column vs Sequential Flash */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-blue-200/70 pt-3">
+              <span className="text-xs font-bold text-slate-700">طريقة عرض السؤال على الشاشة:</span>
+              <div className="inline-flex gap-1.5 rounded-xl bg-white p-1 border border-slate-200">
+                <button
+                  type="button"
+                  disabled={flashPhase === 'ready' || flashPhase === 'running'}
+                  onClick={() => setFlashLayout('column')}
+                  className={`min-h-8 cursor-pointer rounded-lg px-3 text-xs font-bold transition-colors disabled:opacity-50 ${
+                    flashLayout === 'column'
+                      ? 'bg-blue-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  تحت بعض (عمودي)
+                </button>
+                <button
+                  type="button"
+                  disabled={flashPhase === 'ready' || flashPhase === 'running'}
+                  onClick={() => setFlashLayout('flash')}
+                  className={`min-h-8 cursor-pointer rounded-lg px-3 text-xs font-bold transition-colors disabled:opacity-50 ${
+                    flashLayout === 'flash'
+                      ? 'bg-blue-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  فلاش متتالي
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="my-5 flex flex-wrap items-center justify-center gap-3 sm:my-6">
@@ -783,19 +849,44 @@ export function SpeedTests({
               </span>
             </div>
 
-            <div
-              dir="ltr"
-              aria-live="assertive"
-              className={`flex min-h-[96px] items-center justify-center font-mono text-6xl font-bold tracking-wider tabular-nums sm:min-h-[104px] sm:text-7xl ${
-                flashDisplaySign === 'plus'
-                  ? 'text-sky-300'
-                  : flashDisplaySign === 'minus'
-                    ? 'text-amber-400'
-                    : 'text-white'
-              }`}
-            >
-              {flashDisplayVal}
-            </div>
+            {/* Stage display: Vertical stacked column OR classic sequential flash */}
+            {flashLayout === 'column' && (flashPhase === 'running' || flashPhase === 'answer') ? (
+              <div
+                dir="ltr"
+                aria-live="polite"
+                className="my-2 inline-flex min-w-[140px] flex-col items-end rounded-2xl border border-white/15 bg-white/[0.05] px-6 py-4 font-mono tabular-nums"
+              >
+                {flashSequence.slice(0, flashStep).map((val, idx) => (
+                  <div
+                    key={idx}
+                    className={`w-full text-right text-3xl font-extrabold leading-snug tracking-wide sm:text-4xl ${
+                      val < 0 ? 'text-amber-300' : 'text-sky-200'
+                    }`}
+                  >
+                    {formatSignedRow(val, idx)}
+                  </div>
+                ))}
+                {flashPhase === 'answer' && (
+                  <div className="mt-2 w-full border-t-2 border-amber-400 pt-2 text-right text-3xl font-extrabold text-amber-300 sm:text-4xl">
+                    = ؟
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div
+                dir="ltr"
+                aria-live="assertive"
+                className={`flex min-h-[88px] items-center justify-center font-mono text-6xl font-bold tracking-wider tabular-nums sm:min-h-[104px] sm:text-7xl ${
+                  flashDisplaySign === 'plus'
+                    ? 'text-sky-300'
+                    : flashDisplaySign === 'minus'
+                      ? 'text-amber-400'
+                      : 'text-white'
+                }`}
+              >
+                {flashDisplayVal}
+              </div>
+            )}
 
             <div className="mt-4 h-2 w-full max-w-md overflow-hidden rounded-full bg-white/10">
               <div
@@ -805,30 +896,28 @@ export function SpeedTests({
             </div>
 
             {flashPhase === 'answer' && (
-              <div className="mt-6 w-full max-w-xs space-y-3">
+              <div className="mt-5 w-full max-w-xs space-y-3">
                 <input
-                  ref={flashInputRef}
-                  type="number"
-                  inputMode="numeric"
+                  data-exam-display="true"
+                  type="text"
+                  readOnly
+                  inputMode="none"
+                  tabIndex={-1}
                   value={flashInput}
-                  onChange={(e) => setFlashInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') submitFlashAnswer();
-                  }}
-                  placeholder="اكتب الناتج"
+                  placeholder="استخدم لوحة الأرقام"
                   dir="ltr"
                   aria-label="الناتج النهائي لاختبار الفلاش"
-                  className="min-h-14 w-full rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono text-2xl font-bold text-slate-950 tabular-nums"
+                  className="min-h-13 w-full cursor-default select-none rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono text-2xl font-bold text-slate-950 caret-transparent tabular-nums"
                 />
                 <TouchKeypad
-                  onDigit={(d) => setFlashInput((prev) => prev + d)}
+                  onDigit={(d) => setFlashInput((prev) => (prev.length < 10 ? prev + d : prev))}
                   onBackspace={() => setFlashInput((prev) => prev.slice(0, -1))}
                   onSubmit={submitFlashAnswer}
                 />
                 <button
                   type="button"
                   onClick={submitFlashAnswer}
-                  className="min-h-12 w-full cursor-pointer rounded-xl bg-amber-500 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400"
+                  className="min-h-11 w-full cursor-pointer rounded-xl bg-amber-500 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400"
                 >
                   تحقق من الإجابة
                 </button>
@@ -837,7 +926,7 @@ export function SpeedTests({
 
             {flashPhase === 'result' && flashResult && (
               <div
-                className={`mt-6 w-full max-w-md rounded-2xl border p-4 text-center ${
+                className={`mt-5 w-full max-w-md rounded-2xl border p-4 text-center ${
                   flashResult.correct
                     ? 'border-emerald-400/50 bg-emerald-950/60 text-emerald-100'
                     : 'border-rose-400/50 bg-rose-950/60 text-rose-100'
@@ -856,24 +945,35 @@ export function SpeedTests({
                     </>
                   )}
                 </div>
-                <p className="mt-2 text-sm">
-                  الناتج الصحيح:{' '}
-                  <strong className="font-mono text-lg text-amber-300 tabular-nums" dir="ltr">
+
+                {/* Vertical stacked review of the sequence */}
+                <div
+                  dir="ltr"
+                  className="mx-auto mt-3 inline-flex min-w-[130px] flex-col items-end rounded-xl bg-slate-950/50 px-5 py-3 font-mono tabular-nums"
+                >
+                  {flashSequence.map((val, idx) => (
+                    <div
+                      key={idx}
+                      className={`text-lg font-bold leading-snug ${
+                        val < 0 ? 'text-amber-300' : 'text-sky-200'
+                      }`}
+                    >
+                      {formatSignedRow(val, idx)}
+                    </div>
+                  ))}
+                  <div className="mt-1.5 w-full border-t-2 border-amber-400 pt-1.5 text-right text-xl font-extrabold text-amber-300">
                     {flashAnswer}
-                  </strong>
-                  {!flashResult.correct && (
-                    <>
-                      {' '}
-                      · إجابتك:{' '}
-                      <strong className="font-mono text-base tabular-nums" dir="ltr">
-                        {flashResult.userVal}
-                      </strong>
-                    </>
-                  )}
-                </p>
-                <p className="mt-2 font-mono text-xs text-slate-300 tabular-nums" dir="ltr">
-                  {sequenceFormatted}
-                </p>
+                  </div>
+                </div>
+
+                {!flashResult.correct && (
+                  <p className="mt-2.5 text-xs font-bold text-rose-200">
+                    إجابتك:{' '}
+                    <strong className="font-mono text-sm tabular-nums" dir="ltr">
+                      {flashResult.userVal}
+                    </strong>
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -992,21 +1092,19 @@ export function SpeedTests({
 
                 <div className="w-full max-w-xs space-y-3">
                   <input
-                    ref={quizInputRef}
-                    type="number"
-                    inputMode="numeric"
+                    data-exam-display="true"
+                    type="text"
+                    readOnly
+                    inputMode="none"
+                    tabIndex={-1}
                     value={quizInput}
-                    onChange={(e) => setQuizInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') submitQuizAnswer();
-                    }}
-                    placeholder="الناتج + Enter"
+                    placeholder="استخدم لوحة الأرقام"
                     dir="ltr"
                     aria-label="إجابة المسألة"
-                    className="min-h-14 w-full rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono text-2xl font-bold text-slate-950 tabular-nums"
+                    className="min-h-13 w-full cursor-default select-none rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono text-2xl font-bold text-slate-950 caret-transparent tabular-nums"
                   />
                   <TouchKeypad
-                    onDigit={(d) => setQuizInput((prev) => prev + d)}
+                    onDigit={(d) => setQuizInput((prev) => (prev.length < 10 ? prev + d : prev))}
                     onBackspace={() => setQuizInput((prev) => prev.slice(0, -1))}
                     onSubmit={submitQuizAnswer}
                   />

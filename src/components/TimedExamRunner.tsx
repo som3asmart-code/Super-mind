@@ -64,7 +64,6 @@ export function TimedExamRunner({
   const [saveError, setSaveError] = useState('');
 
   const timerRef = useRef<number | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const startedAtRef = useRef<number>(0);
   const scoreRef = useRef(0);
   const answeredRef = useRef(0);
@@ -153,8 +152,6 @@ export function TimedExamRunner({
     setCurrentQ(generateTimedQuestion(exam.operations, exam.difficulty));
     setPhase('running');
 
-    setTimeout(() => inputRef.current?.focus(), 60);
-
     timerRef.current = window.setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -199,8 +196,28 @@ export function TimedExamRunner({
         activeExamRef.current.difficulty
       )
     );
-    inputRef.current?.focus();
   };
+
+  // Allow desktop physical keyboard typing without triggering mobile OS keyboard
+  useEffect(() => {
+    if (phase !== 'running') return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        if (!target.hasAttribute('data-exam-display')) return;
+      }
+      if (/^[0-9]$/.test(e.key)) {
+        setInputVal((p) => (p.length < 10 ? p + e.key : p));
+      } else if (e.key === 'Backspace') {
+        setInputVal((p) => p.slice(0, -1));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        submitAnswer();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   if (requireStudentLogin && !sessionUser) {
     return (
@@ -415,17 +432,16 @@ export function TimedExamRunner({
 
               <div className="w-full max-w-xs space-y-3">
                 <input
-                  ref={inputRef}
-                  type="number"
-                  inputMode="numeric"
+                  data-exam-display="true"
+                  type="text"
+                  readOnly
+                  inputMode="none"
+                  tabIndex={-1}
                   value={inputVal}
-                  onChange={(e) => setInputVal(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') submitAnswer();
-                  }}
-                  placeholder="الناتج"
+                  placeholder="استخدم لوحة الأرقام"
                   dir="ltr"
-                  className="min-h-13 w-full rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono text-2xl font-bold text-slate-950 tabular-nums"
+                  aria-label="الناتج"
+                  className="min-h-13 w-full cursor-default select-none rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono text-2xl font-bold text-slate-950 caret-transparent tabular-nums"
                 />
 
                 <div dir="ltr" className="grid grid-cols-3 gap-2">

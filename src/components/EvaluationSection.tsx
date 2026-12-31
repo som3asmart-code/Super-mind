@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -117,7 +117,6 @@ export function EvaluationSection({
   const [answersLog, setAnswersLog] = useState<
     { text: string; expected: number; user: number; ok: boolean }[]
   >([]);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const stats = useMemo(() => {
     const total = records.length;
@@ -147,7 +146,6 @@ export function EvaluationSection({
     setInputVal('');
     setPhase('running');
     playTone(540, soundEnabled, 0.07, 'sine', 0.08);
-    setTimeout(() => inputRef.current?.focus(), 60);
   };
 
   const submitPlacementStep = () => {
@@ -189,9 +187,32 @@ export function EvaluationSection({
       });
     } else {
       setCurrentIdx((i) => i + 1);
-      inputRef.current?.focus();
     }
   };
+
+  // Allow desktop physical keyboard typing without triggering mobile OS keyboard
+  useEffect(() => {
+    if (phase !== 'running') return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      ) {
+        if (!target.hasAttribute('data-exam-display')) return;
+      }
+      if (/^[0-9]$/.test(e.key)) {
+        setInputVal((p) => (p.length < 10 ? p + e.key : p));
+      } else if (e.key === 'Backspace') {
+        setInputVal((p) => p.slice(0, -1));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        submitPlacementStep();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const placementAccuracy =
     questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
@@ -317,18 +338,16 @@ export function EvaluationSection({
 
               <div className="w-full max-w-xs space-y-3">
                 <input
-                  ref={inputRef}
-                  type="number"
-                  inputMode="numeric"
+                  data-exam-display="true"
+                  type="text"
+                  readOnly
+                  inputMode="none"
+                  tabIndex={-1}
                   value={inputVal}
-                  onChange={(e) => setInputVal(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') submitPlacementStep();
-                  }}
-                  placeholder="اكتب الناتج"
+                  placeholder="استخدم لوحة الأرقام"
                   dir="ltr"
                   aria-label="إجابة سؤال تحديد المستوى"
-                  className="min-h-13 w-full rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono text-2xl font-bold text-slate-950 tabular-nums"
+                  className="min-h-13 w-full cursor-default select-none rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono text-2xl font-bold text-slate-950 caret-transparent tabular-nums"
                 />
 
                 <div dir="ltr" className="grid grid-cols-3 gap-2">
