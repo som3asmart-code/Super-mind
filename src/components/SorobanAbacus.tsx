@@ -43,12 +43,14 @@ interface SorobanAbacusProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   selectedAge: number;
+  onChallengeSolved?: (target: number) => void;
 }
 
 export function SorobanAbacus({
   soundEnabled,
   onToggleSound,
   selectedAge,
+  onChallengeSolved,
 }: SorobanAbacusProps) {
   const [rods, setRods] = useState<RodState[]>(createEmptyRods);
   const [challengeTarget, setChallengeTarget] = useState<number | null>(null);
@@ -85,6 +87,7 @@ export function SorobanAbacus({
     if (nextTotal === target) {
       playSuccessChime(soundEnabled);
       setSolvedCount((c) => c + 1);
+      onChallengeSolved?.(target);
     }
   };
 

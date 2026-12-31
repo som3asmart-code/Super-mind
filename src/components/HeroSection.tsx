@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { Calculator, MessageCircle, Zap } from 'lucide-react';
+import { BookOpen, ClipboardCheck, MessageCircle, Zap } from 'lucide-react';
+import { AppView } from '../types/evaluation';
 import { TeacherProfile } from '../types/ucmas';
 
 interface HeroSectionProps {
   profile: TeacherProfile;
+  onNavigate: (view: AppView) => void;
 }
 
-export function HeroSection({ profile }: HeroSectionProps) {
+export function HeroSection({ profile, onNavigate }: HeroSectionProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const cleanPhone = profile.whatsapp.replace(/\D/g, '');
   const whatsappUrl = cleanPhone
@@ -21,44 +23,54 @@ export function HeroSection({ profile }: HeroSectionProps) {
       : trimmedName.charAt(0).toUpperCase() || initial;
 
   return (
-    <section id="top" className="mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-6 lg:pt-12">
-      <div className="overflow-hidden rounded-3xl bg-gradient-to-bl from-blue-950 via-blue-900 to-slate-900 px-6 py-9 text-white shadow-xl sm:px-10 sm:py-12 lg:px-12">
-        <div className="grid items-stretch gap-10 lg:grid-cols-12 lg:gap-12">
+    <section id="top" className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 lg:pt-10">
+      <div className="overflow-hidden rounded-3xl bg-gradient-to-bl from-blue-950 via-blue-900 to-slate-900 px-6 py-8 text-white shadow-xl sm:px-10 sm:py-11 lg:px-12">
+        <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Primary editorial column */}
           <div className="flex flex-col justify-center lg:col-span-7">
             <p className="mb-3 text-sm font-semibold text-amber-300">
               برنامج سوبر مايند <span aria-hidden="true" className="mx-1.5 text-white/40">|</span> Super Mind <span aria-hidden="true" className="mx-1.5 text-white/40">·</span> الحساب الذهني والسوروبان
             </p>
-            <h1 className="max-w-2xl text-3xl font-extrabold leading-[1.32] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.65rem]">
+            <h1 className="max-w-2xl text-3xl font-extrabold leading-[1.32] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.6rem]">
               نبني عقل طفلك بالتركيز والسرعة والثقة في الحساب الذهني
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
               {profile.bio}
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a
-                href="#abacus"
-                className="inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-amber-500 px-6 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
-              >
-                <Calculator className="h-4 w-4" aria-hidden="true" />
-                جرب المعداد الآن
-              </a>
-              <a
-                href="#tests"
-                className="inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-white/18 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('tests')}
+                className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
               >
                 <Zap className="h-4 w-4" aria-hidden="true" />
-                اختبار السرعة
-              </a>
+                ابدأ الاختبارات
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('explain')}
+                className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-white/18 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                الشرح والدليل
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('evaluate')}
+                className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-white/18 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                التقييم
+              </button>
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+                className="inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                تواصل واتساب
+                واتساب
               </a>
             </div>
           </div>

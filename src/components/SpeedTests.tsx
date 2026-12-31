@@ -18,6 +18,7 @@ import {
   STAGE_SHORTCUTS,
   getAgePreset,
 } from '../data/ageGroups';
+import { EvaluationRecord } from '../types/evaluation';
 import { STORAGE_KEYS } from '../types/ucmas';
 import { playErrorTone, playSuccessChime, playTone } from '../utils/sound';
 import { readStorage, writeStorage } from '../utils/storage';
@@ -29,6 +30,7 @@ interface SpeedTestsProps {
   soundEnabled: boolean;
   selectedAge: number;
   onChangeAge: (age: number) => void;
+  onRecordResult?: (record: Omit<EvaluationRecord, 'id' | 'createdAt'>) => void;
 }
 
 interface QuizQuestion {
@@ -148,7 +150,12 @@ function TouchKeypad({ onDigit, onBackspace, onSubmit }: KeypadProps) {
 
 const QUIZ_BEST_BY_AGE_KEY = 'supermind_quiz_best_by_age_v1';
 
-export function SpeedTests({ soundEnabled, selectedAge, onChangeAge }: SpeedTestsProps) {
+export function SpeedTests({
+  soundEnabled,
+  selectedAge,
+  onChangeAge,
+  onRecordResult,
+}: SpeedTestsProps) {
   const agePreset = getAgePreset(selectedAge);
   const [mode, setMode] = useState<TestMode>('flash');
 
@@ -190,11 +197,14 @@ export function SpeedTests({ soundEnabled, selectedAge, onChangeAge }: SpeedTest
   const flashTimeoutRef = useRef<number | null>(null);
   const quizIntervalRef = useRef<number | null>(null);
   const quizScoreRef = useRef(0);
+  const quizAttemptsRef = useRef(0);
   const selectedAgeRef = useRef(selectedAge);
+  const onRecordResultRef = useRef(onRecordResult);
   const flashInputRef = useRef<HTMLInputElement>(null);
   const quizInputRef = useRef<HTMLInputElement>(null);
 
   selectedAgeRef.current = selectedAge;
+  onRecordResultRef.current = onRecordResult;
   const currentAgeBest = quizBestByAge[selectedAge] ?? 0;
 
   const clearFlashTimer = useCallback(() => {
@@ -302,6 +312,15 @@ export function SpeedTests({ soundEnabled, selectedAge, onChangeAge }: SpeedTest
     setFlashResult({ correct, userVal });
     setFlashPhase('result');
 
+    onRecordResult?.({
+      kind: 'flash',
+      age: selectedAge,
+      score: correct ? 1 : 0,
+      total: 1,
+      accuracy: correct ? 100 : 0,
+      detail: `${flashCount} أرقام · ${(flashSpeed / 1000).toFixed(2)} ث · ${flashOps === 'add' ? 'جمع' : 'جمع وطرح'}`,
+    });
+
     if (correct) {
       playSuccessChime(soundEnabled);
       setFlashStreak((prev) => {
@@ -318,6 +337,7 @@ export function SpeedTests({ soundEnabled, selectedAge, onChangeAge }: SpeedTest
     clearQuizTimer();
     const ageAtStart = selectedAgeRef.current;
     quizScoreRef.current = 0;
+    quizAttemptsRef.current = 0;
     setQuizScore(0);
     setQuizAttempts(0);
     setQuizTimeLeft(60);
@@ -335,6 +355,18 @@ export function SpeedTests({ soundEnabled, selectedAge, onChangeAge }: SpeedTest
           setQuizRunning(false);
           setQuizFinished(true);
           const finalScore = quizScoreRef.current;
+          const finalAttempts = Math.max(quizAttemptsRef.current, finalScore);
+          const accuracy = finalAttempts > 0 ? Math.round((finalScore / finalAttempts) * 100) : 0;
+          if (finalAttempts > 0) {
+            onRecordResultRef.current?.({
+              kind: 'quiz',
+              age: ageAtStart,
+              score: finalScore,
+              total: finalAttempts,
+              accuracy,
+              detail: `تحدي 60 ثانية · ${getAgePreset(ageAtStart).quiz.label}`,
+            });
+          }
           setQuizBestByAge((prevMap) => {
             const oldBest = prevMap[ageAtStart] ?? 0;
             if (finalScore > oldBest) {
@@ -367,7 +399,8 @@ export function SpeedTests({ soundEnabled, selectedAge, onChangeAge }: SpeedTest
     const val = Number.parseInt(trimmed, 10);
     if (Number.isNaN(val)) return;
 
-    setQuizAttempts((a) => a + 1);
+    quizAttemptsRef.current += 1;
+    setQuizAttempts(quizAttemptsRef.current);
     if (val === quizCurrent.answer) {
       quizScoreRef.current += 1;
       setQuizScore(quizScoreRef.current);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ArrowLeft,
   Award,
   Brain,
   CalendarCheck,
@@ -7,6 +8,7 @@ import {
   Gamepad2,
   Zap,
 } from 'lucide-react';
+import { AppView } from '../types/evaluation';
 
 type ProgramTabId = 'parent' | 'student' | 'levels' | 'howto';
 
@@ -17,7 +19,11 @@ const PROGRAM_TABS: { id: ProgramTabId; label: string }[] = [
   { id: 'howto', label: 'كيف نقرأ المعداد؟' },
 ];
 
-export function ProgramGuide() {
+interface ProgramGuideProps {
+  onNavigate?: (view: AppView) => void;
+}
+
+export function ProgramGuide({ onNavigate }: ProgramGuideProps) {
   const [activeTab, setActiveTab] = useState<ProgramTabId>('parent');
 
   return (
@@ -224,6 +230,34 @@ export function ProgramGuide() {
           </div>
         )}
       </div>
+
+      {onNavigate && (
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-center sm:flex-row sm:text-right">
+          <div>
+            <h3 className="text-lg font-extrabold text-slate-900">جاهز للتطبيق العملي؟</h3>
+            <p className="mt-1 text-sm text-slate-600">
+              انتقل مباشرة لتجربة المعداد والاختبارات أو أجرِ تقييم تحديد المستوى للطالب.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('tests')}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-blue-900 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-800"
+            >
+              <span>ابدأ الاختبارات</span>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('evaluate')}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50"
+            >
+              تقييم المستوى
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

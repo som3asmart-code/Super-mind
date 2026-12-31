@@ -1,99 +1,107 @@
-import { useState } from 'react';
-import { Menu, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Home, SlidersHorizontal, Zap } from 'lucide-react';
+import { AppView } from '../types/evaluation';
 
 interface HeaderProps {
   brandName: string;
+  activeView: AppView;
+  onNavigate: (view: AppView) => void;
   onOpenCustomize: () => void;
 }
 
-const NAV_LINKS = [
-  { href: '#program', label: 'عن البرنامج' },
-  { href: '#abacus', label: 'المعداد' },
-  { href: '#tests', label: 'اختبارات السرعة' },
-  { href: '#gallery', label: 'المعرض' },
-] as const;
+const NAV_ITEMS: { id: AppView; label: string; icon: typeof Home }[] = [
+  { id: 'home', label: 'الرئيسية', icon: Home },
+  { id: 'explain', label: 'الشرح', icon: BookOpen },
+  { id: 'tests', label: 'الاختبارات', icon: Zap },
+  { id: 'evaluate', label: 'التقييم', icon: ClipboardCheck },
+];
 
-export function Header({ brandName, onOpenCustomize }: HeaderProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-
+export function Header({
+  brandName,
+  activeView,
+  onNavigate,
+  onOpenCustomize,
+}: HeaderProps) {
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
-        {/* Zone 1: Single-line brand wordmark */}
-        <a
-          href="#top"
-          className="max-w-[240px] shrink-0 truncate whitespace-nowrap text-lg font-extrabold tracking-tight text-blue-950 transition-colors hover:text-blue-800 sm:max-w-[300px]"
-        >
-          {brandName}
-        </a>
-
-        {/* Zone 2: 4 concise single-line text links */}
-        <nav
-          aria-label="التنقل الرئيسي"
-          className="hidden items-center gap-7 text-sm font-semibold text-slate-600 md:flex"
-        >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-blue-900"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        {/* Zone 3: Single primary action */}
-        <div className="flex shrink-0 items-center gap-2">
+    <>
+      <header className="sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6">
+          {/* Zone 1: Single-line brand wordmark */}
           <button
             type="button"
-            onClick={onOpenCustomize}
-            className="hidden min-h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl bg-blue-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 md:inline-flex"
+            onClick={() => onNavigate('home')}
+            className="max-w-[230px] shrink-0 cursor-pointer truncate whitespace-nowrap text-right text-base font-extrabold tracking-tight text-blue-950 transition-colors hover:text-blue-800 sm:max-w-[300px] sm:text-lg"
           >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            تخصيص المعلم
+            {brandName}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
-            aria-expanded={menuOpen}
-            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition-colors hover:bg-slate-100 md:hidden"
+          {/* Zone 2: 4 clean single-line view switchers (Desktop) */}
+          <nav
+            aria-label="أقسام البرنامج"
+            className="hidden items-center gap-2 text-sm font-semibold md:flex"
           >
-            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-      </div>
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigate(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-2 transition-colors ${
+                    isActive
+                      ? 'bg-blue-50 font-extrabold text-blue-950'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
 
-      {/* Compact mobile navigation drawer */}
-      {menuOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 pb-4 pt-2 md:hidden">
-          <nav aria-label="قائمة الجوال" className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-blue-900"
-              >
-                {link.label}
-              </a>
-            ))}
+          {/* Zone 3: Single primary action */}
+          <div className="flex shrink-0 items-center">
             <button
               type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                onOpenCustomize();
-              }}
-              className="mt-2 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-800"
+              onClick={onOpenCustomize}
+              className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl bg-blue-900 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 sm:px-4 sm:text-sm"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              تخصيص بيانات المعلم
+              <span className="hidden sm:inline">تخصيص المعلم</span>
+              <span className="sm:hidden">المعلم</span>
             </button>
-          </nav>
+          </div>
         </div>
-      )}
-    </header>
+      </header>
+
+      {/* Non-sticky 1-tap section bar for mobile users */}
+      <nav
+        aria-label="أقسام البرنامج للهاتف"
+        className="border-b border-slate-200 bg-white px-2 py-2 md:hidden"
+      >
+        <div className="grid grid-cols-4 gap-1.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-bold transition-colors ${
+                  isActive
+                    ? 'bg-blue-900 text-white'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className="whitespace-nowrap">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </>
   );
 }
