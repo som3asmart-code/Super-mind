@@ -7,6 +7,7 @@ import {
   Gift,
   KeyRound,
   LogOut,
+  MessageCircle,
   Palette,
   Pencil,
   Plus,
@@ -43,15 +44,18 @@ import {
 import { api, setAuthToken } from '../utils/api';
 import { formatTimerMMSS } from '../utils/examGenerator';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
+import { MessagesView } from './MessagesView';
 import { OwnerInterfaceTab } from './OwnerInterfaceTab';
 import { OwnerProgramsRewardsTab } from './OwnerProgramsRewardsTab';
 import { PasskeyManagerPanel } from './PasskeyManagerPanel';
 
-type OwnerTab = 'interface' | 'exams' | 'users' | 'permissions' | 'rewards' | 'results';
+type OwnerTab = 'interface' | 'exams' | 'users' | 'permissions' | 'rewards' | 'messages' | 'results';
 
 interface OwnerDashboardProps {
   sessionUser: AuthSessionUser | null;
   externalSiteConfig?: SiteConfig;
+  unreadMessages?: number;
+  onUnreadChange?: (count: number) => void;
   onSessionChange: (user: AuthSessionUser | null) => void;
   onPublicDataChanged: () => void;
   onOpenTeacherModal: () => void;
@@ -79,6 +83,8 @@ function formatDate(ts: number): string {
 export function OwnerDashboard({
   sessionUser,
   externalSiteConfig,
+  unreadMessages = 0,
+  onUnreadChange,
   onSessionChange,
   onPublicDataChanged,
   onOpenTeacherModal,
@@ -685,6 +691,25 @@ export function OwnerDashboard({
         </div>
       )}
 
+      {/* Quick banner if Owner fingerprint is not activated yet */}
+      {authStatus && !authStatus.ownerHasPasskey && activeTab !== 'permissions' && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">
+          <div className="flex items-center gap-2">
+            <Fingerprint className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              بصمة المالك غير مفعّلة بعد على هذا الجهاز. فعّلها الآن من قسم «صلاحيات الظهور» (يُنصح بفتح الرابط مباشرة في المتصفح خارج نافذة المعاينة).
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('permissions')}
+            className="min-h-8 shrink-0 cursor-pointer rounded-xl bg-amber-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+          >
+            تفعيل البصمة الآن
+          </button>
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
@@ -695,6 +720,11 @@ export function OwnerDashboard({
               { id: 'users', label: `المستخدمون (${users.length})`, icon: Users },
               { id: 'permissions', label: 'صلاحيات الظهور', icon: Eye },
               { id: 'rewards', label: 'البرامج والهدايا', icon: Gift },
+              {
+                id: 'messages',
+                label: unreadMessages > 0 ? `رسائل الطلاب (${unreadMessages})` : 'رسائل الطلاب',
+                icon: MessageCircle,
+              },
               { id: 'results', label: `النتائج (${attempts.length})`, icon: CheckCircle2 },
             ] as const
           ).map((tab) => {
@@ -1099,6 +1129,9 @@ export function OwnerDashboard({
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="mb-2 text-[11px] font-semibold leading-relaxed text-blue-900">
+                تتضبط صلاحيات الطفل تلقائياً حسب عمره عند تسجيل الدخول (4–5 سنوات يركّز على المعداد والفلاش بدون اختبارات وقت ثقيلة).
+              </p>
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800">
                 <input
                   type="checkbox"
@@ -1110,7 +1143,7 @@ export function OwnerDashboard({
                   }}
                   className="h-4 w-4 accent-blue-900"
                 />
-                تخصيص صلاحيات ظهور مختلفة لهذا الطالب
+                تعديل يدوي إضافي لصلاحيات هذا الطالب
               </label>
               {uUseCustomPerms && (
                 <div className="mt-3 space-y-2 border-t border-slate-200 pt-2.5">
@@ -1340,6 +1373,16 @@ export function OwnerDashboard({
           onReload={loadAdminData}
           onPublicDataChanged={onPublicDataChanged}
           showToast={showToast}
+        />
+      )}
+
+      {/* TAB: MESSAGES */}
+      {activeTab === 'messages' && (
+        <MessagesView
+          sessionUser={sessionUser}
+          siteConfig={siteConfig}
+          compact
+          onUnreadChange={onUnreadChange}
         />
       )}
 

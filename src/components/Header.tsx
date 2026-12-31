@@ -6,6 +6,7 @@ import {
   Home,
   LogIn,
   Megaphone,
+  MessageCircle,
   ShieldCheck,
   Zap,
 } from 'lucide-react';
@@ -13,7 +14,12 @@ import { useState } from 'react';
 import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
 import { AppView } from '../types/evaluation';
 import { AuthSessionUser } from '../types/exams';
-import { AnnouncementTone, VisibilityPermissions } from '../types/platform';
+import {
+  AnnouncementTone,
+  HERO_THEME_META,
+  HeroTheme,
+  VisibilityPermissions,
+} from '../types/platform';
 
 interface HeaderProps {
   brandName: string;
@@ -21,6 +27,8 @@ interface HeaderProps {
   showAnnouncement?: boolean;
   announcementText?: string;
   announcementTone?: AnnouncementTone;
+  heroTheme?: HeroTheme;
+  unreadMessages?: number;
   activeView: AppView;
   permissions: VisibilityPermissions;
   sessionUser: AuthSessionUser | null;
@@ -47,6 +55,7 @@ const ALL_NAV_ITEMS: {
   { id: 'tests', label: 'الاختبارات', icon: Zap, permKey: 'showTests' },
   { id: 'evaluate', label: 'التقييم', icon: ClipboardCheck, permKey: 'showEvaluate' },
   { id: 'rewards', label: 'الهدايا', icon: Gift, permKey: 'showRewards' },
+  { id: 'messages', label: 'الرسائل', icon: MessageCircle },
 ];
 
 export function Header({
@@ -55,6 +64,8 @@ export function Header({
   showAnnouncement,
   announcementText,
   announcementTone = 'gold',
+  heroTheme = 'navy',
+  unreadMessages = 0,
   activeView,
   permissions,
   sessionUser,
@@ -65,24 +76,30 @@ export function Header({
 }: HeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
   const activeLogo = logoImage && !logoFailed ? logoImage : missFatmaLogo;
+  const theme = HERO_THEME_META[heroTheme] || HERO_THEME_META.navy;
 
   const navItems = ALL_NAV_ITEMS.filter((item) => {
     if (item.id === 'tests') {
       return permissions.showTests || permissions.showFlashAnzan || permissions.showSoroban;
     }
+    if (item.id === 'messages') {
+      return Boolean(sessionUser);
+    }
     return item.permKey ? permissions[item.permKey] : true;
   });
 
   const mobileGridClass =
-    navItems.length >= 5
-      ? 'grid-cols-5'
-      : navItems.length === 4
-        ? 'grid-cols-4'
-        : navItems.length === 3
-          ? 'grid-cols-3'
-          : navItems.length === 2
-            ? 'grid-cols-2'
-            : 'grid-cols-1';
+    navItems.length >= 6
+      ? 'grid-cols-6'
+      : navItems.length === 5
+        ? 'grid-cols-5'
+        : navItems.length === 4
+          ? 'grid-cols-4'
+          : navItems.length === 3
+            ? 'grid-cols-3'
+            : navItems.length === 2
+              ? 'grid-cols-2'
+              : 'grid-cols-1';
 
   return (
     <>
@@ -132,19 +149,25 @@ export function Header({
           >
             {navItems.map((item) => {
               const isActive = activeView === item.id;
+              const showBadge = item.id === 'messages' && unreadMessages > 0;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-2 transition-colors ${
+                  className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 transition-colors ${
                     isActive
-                      ? 'bg-blue-50 font-extrabold text-blue-950'
+                      ? `${theme.softBg} font-extrabold ${theme.softText}`
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {showBadge && (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[10px] font-bold text-white">
+                      {unreadMessages > 99 ? '99+' : unreadMessages}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -199,20 +222,26 @@ export function Header({
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
+            const showBadge = item.id === 'messages' && unreadMessages > 0;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-bold transition-colors ${
+                className={`relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[10px] font-bold transition-colors ${
                   isActive
-                    ? 'bg-blue-900 text-white'
+                    ? `${theme.primaryBg} text-white`
                     : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 <span className="whitespace-nowrap">{item.label}</span>
+                {showBadge && (
+                  <span className="absolute left-1 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[9px] font-bold text-white">
+                    {unreadMessages > 9 ? '9+' : unreadMessages}
+                  </span>
+                )}
               </button>
             );
           })}

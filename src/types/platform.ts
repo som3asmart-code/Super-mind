@@ -63,6 +63,7 @@ export interface CertificateRecord {
 }
 
 export type HeroTheme = 'navy' | 'indigo' | 'emerald' | 'plum';
+export type AbacusTheme = 'classic' | 'royal' | 'emerald' | 'ruby' | 'violet';
 export type AnnouncementTone = 'gold' | 'blue' | 'emerald';
 export type CustomBlockAccent = 'blue' | 'amber' | 'emerald' | 'indigo' | 'rose';
 
@@ -81,6 +82,7 @@ export interface SiteConfig {
   heroTitle: string;
   heroSubtitle: string;
   heroTheme: HeroTheme;
+  abacusTheme: AbacusTheme;
   ctaTestsLabel: string;
   ctaExplainLabel: string;
   ctaEvaluateLabel: string;
@@ -111,6 +113,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   heroSubtitle:
     'أهلاً بكم أولياء الأمور وطلابي الأبطال في Super Mind! معاً نبني مهارات الحساب الذهني، التركيز، والثقة بالنفس بأسلوب ممتع ومنظم.',
   heroTheme: 'navy',
+  abacusTheme: 'classic',
   ctaTestsLabel: 'ابدأ الاختبارات',
   ctaExplainLabel: 'الشرح والدليل',
   ctaEvaluateLabel: 'التقييم',
@@ -136,33 +139,98 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
 
 export const HERO_THEME_META: Record<
   HeroTheme,
-  { label: string; heroBg: string; loginBg: string; swatch: string }
+  {
+    label: string;
+    heroBg: string;
+    loginBg: string;
+    swatch: string;
+    primaryBg: string;
+    primaryHover: string;
+    softBg: string;
+    softText: string;
+    border: string;
+  }
 > = {
   navy: {
     label: 'أزرق ملكي',
     heroBg: 'from-blue-950 via-blue-900 to-slate-900',
     loginBg: 'from-slate-950 via-blue-950 to-slate-900',
     swatch: 'bg-blue-900',
+    primaryBg: 'bg-blue-900',
+    primaryHover: 'hover:bg-blue-800',
+    softBg: 'bg-blue-50',
+    softText: 'text-blue-950',
+    border: 'border-blue-200',
   },
   indigo: {
     label: 'نيلي عميق',
     heroBg: 'from-indigo-950 via-indigo-900 to-slate-900',
     loginBg: 'from-slate-950 via-indigo-950 to-slate-900',
     swatch: 'bg-indigo-900',
+    primaryBg: 'bg-indigo-900',
+    primaryHover: 'hover:bg-indigo-800',
+    softBg: 'bg-indigo-50',
+    softText: 'text-indigo-950',
+    border: 'border-indigo-200',
   },
   emerald: {
     label: 'زمردي راقٍ',
     heroBg: 'from-emerald-950 via-teal-900 to-slate-900',
     loginBg: 'from-slate-950 via-emerald-950 to-slate-900',
     swatch: 'bg-emerald-900',
+    primaryBg: 'bg-emerald-900',
+    primaryHover: 'hover:bg-emerald-800',
+    softBg: 'bg-emerald-50',
+    softText: 'text-emerald-950',
+    border: 'border-emerald-200',
   },
   plum: {
     label: 'عنابي ملكي',
     heroBg: 'from-slate-900 via-purple-950 to-slate-950',
     loginBg: 'from-slate-950 via-purple-950 to-slate-900',
     swatch: 'bg-purple-950',
+    primaryBg: 'bg-purple-900',
+    primaryHover: 'hover:bg-purple-800',
+    softBg: 'bg-purple-50',
+    softText: 'text-purple-950',
+    border: 'border-purple-200',
   },
 };
+
+export const ABACUS_THEME_META: Record<
+  AbacusTheme,
+  { label: string; swatch: string }
+> = {
+  classic: { label: 'خشبي', swatch: 'bg-[#78350f]' },
+  royal: { label: 'أزرق ملكي', swatch: 'bg-blue-800' },
+  emerald: { label: 'زمردي', swatch: 'bg-emerald-700' },
+  ruby: { label: 'ياقوتي', swatch: 'bg-rose-800' },
+  violet: { label: 'بنفسجي', swatch: 'bg-violet-800' },
+};
+
+export interface ChatMessage {
+  id: string;
+  studentId: string;
+  studentName: string;
+  senderRole: 'owner' | 'student';
+  senderName: string;
+  text: string;
+  readByOwner: boolean;
+  readByStudent: boolean;
+  createdAt: number;
+}
+
+export interface ChatThreadSummary {
+  studentId: string;
+  studentName: string;
+  username: string;
+  age: number;
+  lastMessage: string;
+  lastSenderRole: 'owner' | 'student' | null;
+  lastAt: number;
+  unreadCount: number;
+  totalCount: number;
+}
 
 export interface PublicPlatformData {
   permissions: VisibilityPermissions;

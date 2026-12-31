@@ -4,11 +4,16 @@ import {
   BookOpen,
   ClipboardCheck,
   Gift,
+  MessageCircle,
+  Sparkles,
   Zap,
 } from 'lucide-react';
+import { getAgePreset } from '../data/ageGroups';
 import { AppView } from '../types/evaluation';
+import { AuthSessionUser } from '../types/exams';
 import {
   CustomBlockAccent,
+  HERO_THEME_META,
   ProgramTrack,
   SiteConfig,
   VisibilityPermissions,
@@ -22,6 +27,7 @@ interface HomeOverviewProps {
   studentPoints: number;
   permissions: VisibilityPermissions;
   programs: ProgramTrack[];
+  sessionUser?: AuthSessionUser | null;
   onNavigate: (view: AppView) => void;
 }
 
@@ -63,10 +69,14 @@ export function HomeOverview({
   studentPoints,
   permissions,
   programs,
+  sessionUser,
   onNavigate,
 }: HomeOverviewProps) {
   const showTestsEntry =
     permissions.showTests || permissions.showFlashAnzan || permissions.showSoroban;
+  const studentAge = sessionUser?.role === 'student' && sessionUser.age ? sessionUser.age : selectedAge;
+  const agePreset = getAgePreset(studentAge);
+  const theme = HERO_THEME_META[siteConfig.heroTheme] || HERO_THEME_META.navy;
 
   const allSections: {
     id: AppView;
@@ -146,6 +156,38 @@ export function HomeOverview({
 
   return (
     <div>
+      {sessionUser?.role === 'student' && (
+        <section className="mx-auto max-w-6xl px-3 pt-4 sm:px-6 sm:pt-5">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 shadow-sm sm:px-5 ${theme.border} ${theme.softBg}`}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${theme.primaryBg}`}
+              >
+                <Sparkles className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
+                  أهلاً بك يا بطل، {sessionUser.displayName}
+                </h2>
+                <p className="mt-0.5 text-xs font-semibold text-slate-700">
+                  عمر {studentAge} {studentAge <= 10 ? 'سنوات' : 'سنة'} · {agePreset.stageLabel} · تم ضبط الأقسام تلقائياً لتناسب عمرك
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('messages')}
+              className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold text-white transition-colors ${theme.primaryBg} ${theme.primaryHover}`}
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              مراسلة المعلمة
+            </button>
+          </div>
+        </section>
+      )}
+
       <HeroSection siteConfig={siteConfig} onNavigate={onNavigate} />
 
       {/* Owner-added custom home cards/announcements */}

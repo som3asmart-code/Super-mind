@@ -21,8 +21,11 @@ import type {
 import {
   DEFAULT_PERMISSIONS,
   DEFAULT_SITE_CONFIG,
+  type AbacusTheme,
   type AnnouncementTone,
   type CertificateRecord,
+  type ChatMessage,
+  type ChatThreadSummary,
   type CustomBlockAccent,
   type CustomHomeBlock,
   type HeroTheme,
@@ -32,6 +35,7 @@ import {
   type SiteConfig,
   type VisibilityPermissions,
 } from './src/types/platform.ts';
+import { getAgeDefaultPermissions } from './src/data/ageGroups.ts';
 
 type PasskeyTransport = 'ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb';
 const VALID_TRANSPORTS = new Set<string>([
@@ -79,6 +83,7 @@ interface StoreData {
   users: StoredUser[];
   passkeys: StoredPasskey[];
   attempts: ExamAttemptRecord[];
+  messages: ChatMessage[];
 }
 
 interface AuthenticatedRequest extends Request {
@@ -208,6 +213,13 @@ function mergePermissions(
 }
 
 const VALID_HERO_THEMES = new Set<HeroTheme>(['navy', 'indigo', 'emerald', 'plum']);
+const VALID_ABACUS_THEMES = new Set<AbacusTheme>([
+  'classic',
+  'royal',
+  'emerald',
+  'ruby',
+  'violet',
+]);
 const VALID_ANNOUNCEMENT_TONES = new Set<AnnouncementTone>(['gold', 'blue', 'emerald']);
 const VALID_BLOCK_ACCENTS = new Set<CustomBlockAccent>([
   'blue',
@@ -270,6 +282,11 @@ function mergeSiteConfig(base: SiteConfig, raw: unknown): SiteConfig {
     typeof input.heroTheme === 'string' && VALID_HERO_THEMES.has(input.heroTheme as HeroTheme)
       ? (input.heroTheme as HeroTheme)
       : base.heroTheme;
+  const nextAbacusTheme =
+    typeof input.abacusTheme === 'string' &&
+    VALID_ABACUS_THEMES.has(input.abacusTheme as AbacusTheme)
+      ? (input.abacusTheme as AbacusTheme)
+      : base.abacusTheme;
   const nextTone =
     typeof input.announcementTone === 'string' &&
     VALID_ANNOUNCEMENT_TONES.has(input.announcementTone as AnnouncementTone)
@@ -299,6 +316,7 @@ function mergeSiteConfig(base: SiteConfig, raw: unknown): SiteConfig {
         ? cleanText(input.heroSubtitle, base.heroSubtitle, 320)
         : base.heroSubtitle,
     heroTheme: nextTheme,
+    abacusTheme: nextAbacusTheme,
     ctaTestsLabel:
       input.ctaTestsLabel !== undefined
         ? cleanText(input.ctaTestsLabel, base.ctaTestsLabel, 32) ||
@@ -399,6 +417,7 @@ function createEmptyStore(): StoreData {
     users: [],
     passkeys: [],
     attempts: [],
+    messages: [],
   };
 }
 
@@ -427,6 +446,7 @@ function loadStore(): StoreData {
       users: Array.isArray(parsed.users) ? parsed.users : [],
       passkeys: Array.isArray(parsed.passkeys) ? parsed.passkeys : [],
       attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
+      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
     };
   } catch {
     return createEmptyStore();
@@ -571,31 +591,48 @@ function pruneChallenges(): void {
   }
 }
 
-function getRpInfo(req: Request): { rpID: string; expectedOrigin: string } | null {
+function getRpInfo(req: Request): { rpID: string; expectedOrigin: string | string[] } | null {
   const forwardedHost = (req.headers['x-forwarded-host'] as string | undefined)
     ?.split(',')[0]
     ?.trim();
   const hostHeader = (forwardedHost || req.headers.host || '').trim();
-  if (!hostHeader) return null;
-  const hostname = hostHeader.split(':')[0].toLowerCase();
-  if (!hostname) return null;
+  const hostOnly = hostHeader.split(':')[0].toLowerCase();
 
   const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
   if (originHeader) {
     try {
       const parsed = new URL(originHeader);
-      const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-      if (parsed.hostname.toLowerCase() !== hostname) return null;
-      if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) return null;
-      return { rpID: hostname, expectedOrigin: parsed.origin };
+      const originHost = parsed.hostname.toLowerCase();
+      const isLocal = originHost === 'localhost' || originHost === '127.0.0.1';
+      if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) {
+        return null;
+      }
+      // Accept when origin host matches forwarded/host header OR trusted Cloud Run / APP_URL origin
+      let appUrlHost = '';
+      if (process.env.APP_URL) {
+        try {
+          appUrlHost = new URL(process.env.APP_URL).hostname.toLowerCase();
+        } catch {
+          appUrlHost = '';
+        }
+      }
+      const matchesHost = originHost === hostOnly;
+      const matchesAppUrl = Boolean(appUrlHost && originHost === appUrlHost);
+      const isHostedHttps = parsed.protocol === 'https:' && originHost.endsWith('.run.app');
+      if (!matchesHost && !matchesAppUrl && !isHostedHttps) {
+        return null;
+      }
+      return { rpID: originHost, expectedOrigin: parsed.origin };
     } catch {
       return null;
     }
   }
+
+  if (!hostOnly) return null;
   const proto =
     (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim() ||
-    (hostname === 'localhost' || hostname === '127.0.0.1' ? 'http' : 'https');
-  return { rpID: hostname, expectedOrigin: `${proto}://${hostHeader}` };
+    (hostOnly === 'localhost' || hostOnly === '127.0.0.1' ? 'http' : 'https');
+  return { rpID: hostOnly, expectedOrigin: `${proto}://${hostHeader}` };
 }
 
 function extractBearerUser(req: Request): AuthSessionUser | null {
@@ -831,10 +868,10 @@ app.post('/api/auth/webauthn/register/options', async (req: AuthenticatedRequest
         transports: c.transports,
       })),
       authenticatorSelection: {
-        authenticatorAttachment: 'platform',
         residentKey: 'preferred',
         userVerification: 'preferred',
       },
+      timeout: 90000,
     });
 
     const challengeKey = crypto.randomBytes(16).toString('hex');
@@ -847,8 +884,9 @@ app.post('/api/auth/webauthn/register/options', async (req: AuthenticatedRequest
     });
 
     res.json({ options, challengeKey });
-  } catch {
-    res.status(500).json({ error: 'تعذر تجهيز إعدادات البصمة.' });
+  } catch (err) {
+    console.error('WebAuthn register options error:', err);
+    res.status(500).json({ error: 'تعذر تجهيز إعدادات البصمة. افتح الرابط مباشرة في المتصفح ثم حاول مجدداً.' });
   }
 });
 
@@ -920,8 +958,9 @@ app.post('/api/auth/webauthn/register/verify', async (req: AuthenticatedRequest,
     store.passkeys = [saved, ...store.passkeys];
     saveStore(store);
     res.status(201).json({ credential: toPasskeyMeta(saved) });
-  } catch {
-    res.status(400).json({ error: 'فشل التحقق من البصمة.' });
+  } catch (err) {
+    console.error('WebAuthn register verify error:', err);
+    res.status(400).json({ error: 'فشل التحقق من البصمة. تأكد من فتح الصفحة مباشرة عبر HTTPS ثم أعد المحاولة.' });
   }
 });
 
@@ -989,6 +1028,7 @@ app.post('/api/auth/webauthn/login/options', async (req, res) => {
         transports: c.transports,
       })),
       userVerification: 'preferred',
+      timeout: 90000,
     });
 
     const challengeKey = crypto.randomBytes(16).toString('hex');
@@ -1001,7 +1041,8 @@ app.post('/api/auth/webauthn/login/options', async (req, res) => {
     });
 
     res.json({ options, challengeKey });
-  } catch {
+  } catch (err) {
+    console.error('WebAuthn login options error:', err);
     res.status(500).json({ error: 'تعذر تجهيز التحقق بالبصمة.' });
   }
 });
@@ -1131,7 +1172,19 @@ app.get('/api/platform', (req: AuthenticatedRequest, res) => {
   } else if (user?.role === 'student') {
     const found = store.users.find((u) => u.id === user.id && u.active);
     if (found) {
-      effectivePermissions = mergePermissions(effectivePermissions, found.permissions);
+      // Automatically adapt permissions based on child's age, respecting global Owner switches,
+      // and allowing explicit per-student Owner override if configured.
+      const ageAuto = getAgeDefaultPermissions(found.age);
+      const baseWithAge: VisibilityPermissions = {
+        showExplain: effectivePermissions.showExplain && ageAuto.showExplain,
+        showTests: effectivePermissions.showTests && ageAuto.showTests,
+        showFlashAnzan: effectivePermissions.showFlashAnzan && ageAuto.showFlashAnzan,
+        showSoroban: effectivePermissions.showSoroban && ageAuto.showSoroban,
+        showEvaluate: effectivePermissions.showEvaluate && ageAuto.showEvaluate,
+        showRewards: effectivePermissions.showRewards && ageAuto.showRewards,
+        showGallery: false,
+      };
+      effectivePermissions = mergePermissions(baseWithAge, found.permissions);
       certificates = store.certificates.filter(
         (c) => c.studentUsername === '' || c.studentUsername === found.username
       );
@@ -1157,6 +1210,135 @@ app.get('/api/platform', (req: AuthenticatedRequest, res) => {
       customBlocks: store.siteConfig.customBlocks.filter((b) => b.active),
     },
   });
+});
+
+// ---- Persistent Student/Parent <-> Teacher Chat endpoints ----
+app.get('/api/messages/unread', (req: AuthenticatedRequest, res) => {
+  const user = req.sessionUser;
+  if (!user) {
+    res.json({ unread: 0 });
+    return;
+  }
+  if (user.role === 'owner') {
+    const unread = store.messages.filter((m) => m.senderRole === 'student' && !m.readByOwner).length;
+    res.json({ unread });
+    return;
+  }
+  const unread = store.messages.filter(
+    (m) => m.studentId === user.id && m.senderRole === 'owner' && !m.readByStudent
+  ).length;
+  res.json({ unread });
+});
+
+app.get('/api/messages/threads', requireOwner, (_req, res) => {
+  const threads: ChatThreadSummary[] = store.users.map((u) => {
+    const msgs = store.messages.filter((m) => m.studentId === u.id);
+    const last = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+    const unreadCount = msgs.filter((m) => m.senderRole === 'student' && !m.readByOwner).length;
+    return {
+      studentId: u.id,
+      studentName: u.displayName,
+      username: u.username,
+      age: u.age,
+      lastMessage: last ? last.text : '',
+      lastSenderRole: last ? last.senderRole : null,
+      lastAt: last ? last.createdAt : u.createdAt,
+      unreadCount,
+      totalCount: msgs.length,
+    };
+  });
+  threads.sort((a, b) => {
+    if (b.unreadCount !== a.unreadCount) return b.unreadCount - a.unreadCount;
+    return b.lastAt - a.lastAt;
+  });
+  res.json({ threads });
+});
+
+app.get('/api/messages', (req: AuthenticatedRequest, res) => {
+  const user = req.sessionUser;
+  if (!user) {
+    res.status(401).json({ error: 'يلزم تسجيل الدخول لعرض الرسائل.' });
+    return;
+  }
+  const targetStudentId =
+    user.role === 'owner'
+      ? typeof req.query.studentId === 'string'
+        ? req.query.studentId.trim()
+        : ''
+      : user.id;
+
+  if (!targetStudentId) {
+    res.status(400).json({ error: 'حدد حساب الطالب لفتح المحادثة.' });
+    return;
+  }
+
+  const student = store.users.find((u) => u.id === targetStudentId);
+  if (!student) {
+    res.status(404).json({ error: 'حساب الطالب غير موجود.' });
+    return;
+  }
+
+  let dirty = false;
+  const threadMsgs = store.messages.filter((m) => m.studentId === student.id);
+  for (const m of threadMsgs) {
+    if (user.role === 'owner' && m.senderRole === 'student' && !m.readByOwner) {
+      m.readByOwner = true;
+      dirty = true;
+    } else if (user.role === 'student' && m.senderRole === 'owner' && !m.readByStudent) {
+      m.readByStudent = true;
+      dirty = true;
+    }
+  }
+  if (dirty) saveStore(store);
+
+  res.json({
+    studentId: student.id,
+    studentName: student.displayName,
+    messages: threadMsgs,
+  });
+});
+
+app.post('/api/messages', (req: AuthenticatedRequest, res) => {
+  const user = req.sessionUser;
+  if (!user) {
+    res.status(401).json({ error: 'يلزم تسجيل الدخول لإرسال رسالة.' });
+    return;
+  }
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 800) : '';
+  if (!text) {
+    res.status(400).json({ error: 'اكتب نص الرسالة أولاً.' });
+    return;
+  }
+
+  const targetStudentId =
+    user.role === 'owner'
+      ? typeof req.body?.studentId === 'string'
+        ? req.body.studentId.trim()
+        : ''
+      : user.id;
+
+  const student = store.users.find((u) => u.id === targetStudentId);
+  if (!student) {
+    res.status(404).json({ error: 'حساب الطالب غير موجود.' });
+    return;
+  }
+
+  const msg: ChatMessage = {
+    id: `msg-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    studentId: student.id,
+    studentName: student.displayName,
+    senderRole: user.role,
+    senderName:
+      user.role === 'owner' ? store.siteConfig.teacherName || 'Miss Fatma Eldeep' : student.displayName,
+    text,
+    readByOwner: user.role === 'owner',
+    readByStudent: user.role === 'student',
+    createdAt: Date.now(),
+  };
+
+  store.messages = [...store.messages, msg].slice(-2000);
+  saveStore(store);
+  res.status(201).json({ message: msg });
 });
 
 app.get('/api/exams', (_req, res) => {

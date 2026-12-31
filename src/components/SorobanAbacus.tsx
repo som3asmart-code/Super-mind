@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  Palette,
   RotateCcw,
   Target,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { getAgePreset } from '../data/ageGroups';
+import { ABACUS_THEME_META, AbacusTheme } from '../types/platform';
 import { ROD_LABELS_AR, RodState } from '../types/ucmas';
+import { readStorage, writeStorage } from '../utils/storage';
 import { playBeadClick, playSuccessChime, playTone } from '../utils/sound';
 
 const ROD_COUNT = 7;
@@ -43,19 +46,38 @@ interface SorobanAbacusProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   selectedAge: number;
+  defaultTheme?: AbacusTheme;
   onChallengeSolved?: (target: number) => void;
 }
+
+const ABACUS_THEME_KEY = 'supermind_abacus_theme_v1';
 
 export function SorobanAbacus({
   soundEnabled,
   onToggleSound,
   selectedAge,
+  defaultTheme = 'classic',
   onChallengeSolved,
 }: SorobanAbacusProps) {
   const [rods, setRods] = useState<RodState[]>(createEmptyRods);
   const [challengeTarget, setChallengeTarget] = useState<number | null>(null);
   const [challengeLevel, setChallengeLevel] = useState<ChallengeLevel>('age');
   const [solvedCount, setSolvedCount] = useState(0);
+  const [abacusTheme, setAbacusTheme] = useState<AbacusTheme>(() =>
+    readStorage<AbacusTheme>(ABACUS_THEME_KEY, defaultTheme)
+  );
+
+  useEffect(() => {
+    const saved = readStorage<AbacusTheme | null>(ABACUS_THEME_KEY, null);
+    if (!saved && defaultTheme) {
+      setAbacusTheme(defaultTheme);
+    }
+  }, [defaultTheme]);
+
+  const handleSelectTheme = (next: AbacusTheme) => {
+    setAbacusTheme(next);
+    writeStorage(ABACUS_THEME_KEY, next);
+  };
 
   const agePreset = getAgePreset(selectedAge);
 
@@ -255,16 +277,46 @@ export function SorobanAbacus({
           </div>
         </div>
 
-        {/* Complete self-contained wooden Soroban frame with integrated labels & digits INSIDE */}
-        <div className="mt-5 sm:mt-6">
+        {/* Live Abacus color theme selector */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+            <Palette className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+            <span>لون المعداد:</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(ABACUS_THEME_META) as AbacusTheme[]).map((themeId) => {
+              const meta = ABACUS_THEME_META[themeId];
+              const active = abacusTheme === themeId;
+              return (
+                <button
+                  key={themeId}
+                  type="button"
+                  onClick={() => handleSelectTheme(themeId)}
+                  className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-[11px] font-bold transition-all ${
+                    active
+                      ? 'border-blue-900 bg-white text-blue-950 shadow-sm'
+                      : 'border-slate-200 bg-white/70 text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  <span className={`h-3 w-3 rounded-full ${meta.swatch}`} aria-hidden="true" />
+                  <span>{meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Complete self-contained themed Soroban frame with integrated labels & digits INSIDE */}
+        <div className="mt-4 sm:mt-5">
           <div
             dir="ltr"
-            className="soroban-frame-surface mx-auto w-full max-w-[780px] overflow-hidden rounded-2xl border-[6px] border-[#361805] p-1.5 select-none sm:border-[10px] sm:p-2.5"
+            data-abacus-theme={abacusTheme}
+            className="soroban-themed soroban-frame-surface mx-auto w-full max-w-[780px] overflow-hidden rounded-2xl border-[6px] p-1.5 select-none sm:border-[10px] sm:p-2.5"
           >
             {/* Integrated Top Header Bar INSIDE the frame showing each rod's Arabic name */}
-            <div className="mb-1 grid grid-cols-7 gap-[3px] rounded-t-lg bg-[#2d1304]/90 px-0.5 py-1.5 text-center sm:mb-1.5 sm:gap-2 sm:py-2">
+            <div className="soroban-rail mb-1 grid grid-cols-7 gap-[3px] rounded-t-lg px-0.5 py-1.5 text-center sm:mb-1.5 sm:gap-2 sm:py-2">
               {ROD_LABELS_AR.map((label, idx) => (
-                <div key={label} className="truncate font-bold text-amber-100/95">
+                <div key={label} className="truncate font-bold">
                   <span className="text-[9.5px] sm:hidden">{ROD_SHORT_LABELS_AR[idx]}</span>
                   <span className="hidden text-xs sm:inline">{label}</span>
                 </div>
@@ -337,13 +389,13 @@ export function SorobanAbacus({
               })}
             </div>
 
-            {/* Integrated Bottom Digit Rail INSIDE the wooden frame */}
-            <div className="mt-1 grid grid-cols-7 gap-[3px] rounded-b-lg bg-[#2d1304]/95 px-0.5 py-1.5 text-center sm:mt-1.5 sm:gap-2 sm:py-2">
+            {/* Integrated Bottom Digit Rail INSIDE the frame */}
+            <div className="soroban-rail mt-1 grid grid-cols-7 gap-[3px] rounded-b-lg px-0.5 py-1.5 text-center sm:mt-1.5 sm:gap-2 sm:py-2">
               {rodDigits.map((digit, idx) => (
                 <div
                   key={ROD_LABELS_AR[idx]}
                   className={`rounded-md py-0.5 font-mono text-sm font-bold tabular-nums transition-colors sm:text-lg ${
-                    digit > 0 ? 'bg-amber-400 text-slate-950' : 'text-amber-100/75'
+                    digit > 0 ? 'soroban-digit-active' : 'opacity-75'
                   }`}
                 >
                   {digit}

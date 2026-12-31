@@ -5,15 +5,14 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HomeOverview } from './components/HomeOverview';
 import { LoginWelcomeScreen } from './components/LoginWelcomeScreen';
+import { MessagesView } from './components/MessagesView';
 import { OwnerAuthModal } from './components/OwnerAuthModal';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { PasskeyManagerPanel } from './components/PasskeyManagerPanel';
 import { ProgramGuide } from './components/ProgramGuide';
 import { RewardsView } from './components/RewardsView';
-import { SorobanAbacus } from './components/SorobanAbacus';
-import { SpeedTests } from './components/SpeedTests';
 import { TeacherModal } from './components/TeacherModal';
-import { TimedExamRunner } from './components/TimedExamRunner';
+import { TestsHub } from './components/TestsHub';
 import {
   AppView,
   EVALUATION_STORAGE_KEY,
@@ -77,6 +76,7 @@ export default function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [ownerAuthOpen, setOwnerAuthOpen] = useState(false);
   const [studentAccountOpen, setStudentAccountOpen] = useState(false);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   // Hidden 5-tap trigger on Miss Fatma's logo for Owner password/fingerprint login
   const logoTapCountRef = useRef(0);
@@ -118,6 +118,29 @@ export default function App() {
     void refreshAuthStatus();
     void refreshPublicData();
   }, [refreshAuthStatus, refreshPublicData, sessionUser]);
+
+  // Poll unread messages badge when logged in
+  useEffect(() => {
+    if (!sessionUser) {
+      setUnreadMessages(0);
+      return;
+    }
+    let active = true;
+    const checkUnread = async () => {
+      try {
+        const res = await api.getUnreadMessagesCount();
+        if (active) setUnreadMessages(res.unread);
+      } catch {
+        // ignore transient network errors
+      }
+    };
+    void checkUnread();
+    const timer = window.setInterval(() => void checkUnread(), 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [sessionUser]);
 
   useEffect(() => {
     return () => {
@@ -305,6 +328,8 @@ export default function App() {
             showAnnouncement={siteConfig.showAnnouncement}
             announcementText={siteConfig.announcementText}
             announcementTone={siteConfig.announcementTone}
+            heroTheme={siteConfig.heroTheme}
+            unreadMessages={unreadMessages}
             activeView={activeView}
             permissions={permissions}
             sessionUser={sessionUser}
@@ -323,6 +348,7 @@ export default function App() {
                 studentPoints={studentPoints}
                 permissions={permissions}
                 programs={programs}
+                sessionUser={sessionUser}
                 onNavigate={handleNavigate}
               />
             )}
@@ -335,60 +361,21 @@ export default function App() {
 
             {activeView === 'tests' && (
               <div className="animate-stage-pop">
-                {permissions.showTests && (
-                  <section className="mx-auto max-w-6xl px-3 pt-8 sm:px-6 sm:pt-12">
-                    <div className="mx-auto mb-6 max-w-2xl text-center">
-                      <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                        {siteConfig.timedExamsHeading}
-                      </h1>
-                      {siteConfig.timedExamsSubtitle.trim() && (
-                        <p className="mt-2 text-sm text-slate-600">
-                          {siteConfig.timedExamsSubtitle}
-                        </p>
-                      )}
-                    </div>
-                    <TimedExamRunner
-                      exams={publicExams}
-                      requireStudentLogin={requireStudentLogin}
-                      sessionUser={sessionUser}
-                      selectedAge={selectedAge}
-                      soundEnabled={soundEnabled}
-                      onLoginSuccess={handleLoginSuccess}
-                      onLogout={handleLogout}
-                      onRecordEvaluation={(rec) => {
-                        handleAddRecord(rec);
-                        void refreshPublicData();
-                      }}
-                    />
-                  </section>
-                )}
-
-                {permissions.showFlashAnzan && (
-                  <SpeedTests
-                    soundEnabled={soundEnabled}
-                    selectedAge={selectedAge}
-                    onChangeAge={handleChangeAge}
-                    onRecordResult={handleAddRecord}
-                  />
-                )}
-
-                {permissions.showSoroban && (
-                  <SorobanAbacus
-                    soundEnabled={soundEnabled}
-                    onToggleSound={handleToggleSound}
-                    selectedAge={selectedAge}
-                    onChallengeSolved={(target) =>
-                      handleAddRecord({
-                        kind: 'soroban',
-                        age: selectedAge,
-                        score: 1,
-                        total: 1,
-                        accuracy: 100,
-                        detail: `تمثيل الرقم ${target.toLocaleString('en-US')}`,
-                      })
-                    }
-                  />
-                )}
+                <TestsHub
+                  siteConfig={siteConfig}
+                  permissions={permissions}
+                  exams={publicExams}
+                  requireStudentLogin={requireStudentLogin}
+                  sessionUser={sessionUser}
+                  selectedAge={selectedAge}
+                  soundEnabled={soundEnabled}
+                  onChangeAge={handleChangeAge}
+                  onToggleSound={handleToggleSound}
+                  onLoginSuccess={handleLoginSuccess}
+                  onLogout={handleLogout}
+                  onRecordEvaluation={handleAddRecord}
+                  onExamCompleted={() => void refreshPublicData()}
+                />
               </div>
             )}
 
@@ -420,11 +407,23 @@ export default function App() {
               </div>
             )}
 
+            {activeView === 'messages' && sessionUser && (
+              <div className="animate-stage-pop">
+                <MessagesView
+                  sessionUser={sessionUser}
+                  siteConfig={siteConfig}
+                  onUnreadChange={setUnreadMessages}
+                />
+              </div>
+            )}
+
             {activeView === 'owner' && (
               <div className="animate-stage-pop">
                 <OwnerDashboard
                   sessionUser={sessionUser}
                   externalSiteConfig={siteConfig}
+                  unreadMessages={unreadMessages}
+                  onUnreadChange={setUnreadMessages}
                   onSessionChange={(next) => {
                     setSessionUser(next);
                     if (!next) {

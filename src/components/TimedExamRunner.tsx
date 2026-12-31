@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -16,6 +16,7 @@ import {
   OPERATION_META,
   TimedExamConfig,
 } from '../types/exams';
+import { isExamSuitableForAge } from '../data/ageGroups';
 import { EvaluationRecord } from '../types/evaluation';
 import { api } from '../utils/api';
 import {
@@ -70,13 +71,23 @@ export function TimedExamRunner({
   const activeExamRef = useRef<TimedExamConfig | null>(null);
   const finalizedRef = useRef(false);
 
-  useEffect(() => {
-    if (!exams.some((e) => e.id === selectedExamId)) {
-      setSelectedExamId(exams[0]?.id || '');
-    }
-  }, [exams, selectedExamId]);
+  const [showAllExams, setShowAllExams] = useState(false);
 
-  const activeExam = exams.find((e) => e.id === selectedExamId) || exams[0] || null;
+  const effectiveAge = sessionUser?.role === 'student' && sessionUser.age ? sessionUser.age : selectedAge;
+  const ageSuitableExams = useMemo(
+    () => exams.filter((e) => isExamSuitableForAge(e.operations, e.difficulty, effectiveAge)),
+    [exams, effectiveAge]
+  );
+  const visibleExams =
+    showAllExams || ageSuitableExams.length === 0 ? exams : ageSuitableExams;
+
+  useEffect(() => {
+    if (!visibleExams.some((e) => e.id === selectedExamId)) {
+      setSelectedExamId(visibleExams[0]?.id || '');
+    }
+  }, [visibleExams, selectedExamId]);
+
+  const activeExam = visibleExams.find((e) => e.id === selectedExamId) || visibleExams[0] || null;
 
   const stopTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -276,8 +287,25 @@ export function TimedExamRunner({
 
       {/* Exam selector cards */}
       {phase !== 'running' && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {exams.map((exam) => {
+        <>
+          {exams.length > ageSuitableExams.length && ageSuitableExams.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+              <span className="text-slate-600">
+                {showAllExams
+                  ? `عرض جميع الاختبارات (${exams.length})`
+                  : `الاختبارات المناسبة لعمر ${effectiveAge} ${effectiveAge <= 10 ? 'سنوات' : 'سنة'} (${ageSuitableExams.length})`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllExams((v) => !v)}
+                className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-blue-900 hover:bg-blue-50"
+              >
+                {showAllExams ? 'المناسبة لعمر الطالب فقط' : 'عرض جميع الاختبارات'}
+              </button>
+            </div>
+          )}
+          <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleExams.map((exam) => {
             const selected = activeExam?.id === exam.id;
             const diffBadgeClass =
               exam.difficulty === 'easy'
@@ -344,7 +372,8 @@ export function TimedExamRunner({
               </button>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
       {/* Stage */}

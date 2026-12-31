@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Fingerprint, KeyRound, ShieldCheck, X } from 'lucide-react';
+import { Check, Copy, Fingerprint, KeyRound, ShieldCheck, X } from 'lucide-react';
 import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
 import { AuthSessionUser, AuthStatusResponse } from '../types/exams';
 import { api, setAuthToken } from '../utils/api';
@@ -24,10 +24,23 @@ export function OwnerAuthModal({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   if (!isOpen) return null;
 
   const needsSetup = Boolean(authStatus && !authStatus.ownerConfigured);
+  const hasPasskey = Boolean(authStatus?.ownerHasPasskey);
+  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      // Ignore clipboard failures in restricted frames
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,6 +69,10 @@ export function OwnerAuthModal({
 
   const handleFingerprint = async () => {
     setError('');
+    if (!hasPasskey) {
+      setError('لم يتم تفعيل بصمة المالك بعد. ادخل بكلمة المرور أولاً ثم فعّلها من لوحة المالك.');
+      return;
+    }
     setBusy(true);
     try {
       const user = await loginWithPasskey('owner');
@@ -147,7 +164,7 @@ export function OwnerAuthModal({
           )}
 
           {error && (
-            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-relaxed text-rose-700">
               {error}
             </p>
           )}
@@ -162,15 +179,40 @@ export function OwnerAuthModal({
           </button>
 
           {!needsSetup && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleFingerprint()}
-              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
-            >
-              <Fingerprint className="h-5 w-5 text-amber-700" aria-hidden="true" />
-              الدخول ببصمة المالك
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleFingerprint()}
+                className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors disabled:opacity-60 ${
+                  hasPasskey
+                    ? 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Fingerprint
+                  className={`h-5 w-5 ${hasPasskey ? 'text-amber-700' : 'text-slate-400'}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {hasPasskey ? 'الدخول ببصمة المالك' : 'البصمة غير مفعّلة بعد'}
+                </span>
+              </button>
+
+              {isInIframe && (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-600">
+                  <span>لعمل البصمة بسلاسة، افتح الرابط مباشرة في المتصفح.</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLink()}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-white px-2 py-1 font-bold text-blue-900 border border-slate-200"
+                  >
+                    {copiedUrl ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                    {copiedUrl ? 'تم النسخ' : 'نسخ'}
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </form>
       </div>

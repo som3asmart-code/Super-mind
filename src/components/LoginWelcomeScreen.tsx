@@ -69,13 +69,13 @@ export function LoginWelcomeScreen({
 
   return (
     <div
-      className={`flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b ${theme.loginBg} px-3.5 py-3`}
+      className={`flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b ${theme.loginBg} px-4 py-4`}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-white p-4 shadow-2xl sm:max-w-[380px] sm:rounded-3xl sm:p-5">
+      <div className="w-full max-w-[390px] rounded-3xl border border-white/15 bg-white p-5 shadow-2xl sm:p-6">
         {/* Optional Owner Announcement */}
         {siteConfig.showAnnouncement && siteConfig.announcementText.trim() && (
           <div
-            className={`mb-2.5 flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold leading-snug ${
+            className={`mb-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold leading-snug ${
               ANNOUNCEMENT_TONES[siteConfig.announcementTone] || ANNOUNCEMENT_TONES.gold
             }`}
           >
@@ -84,13 +84,13 @@ export function LoginWelcomeScreen({
           </div>
         )}
 
-        {/* Compact Logo Emblem — tapping 5 times opens Owner login */}
+        {/* Logo Emblem — tapping 5 times opens Owner login */}
         <div className="text-center">
           <button
             type="button"
             onClick={onLogoTap}
             aria-label={`شعار ${siteConfig.teacherName} — ${siteConfig.brandName}`}
-            className="mx-auto mb-2 block h-16 w-16 cursor-pointer overflow-hidden rounded-full border-[3px] border-amber-400 bg-blue-950 shadow-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 sm:h-18 sm:w-18"
+            className="mx-auto mb-2.5 block h-20 w-20 cursor-pointer overflow-hidden rounded-full border-[3px] border-amber-400 bg-blue-950 shadow-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
           >
             <img
               src={activeLogo}
@@ -101,22 +101,22 @@ export function LoginWelcomeScreen({
             />
           </button>
 
-          <h1 className="text-lg font-extrabold leading-tight tracking-tight text-blue-950 sm:text-xl" dir="ltr">
+          <h1 className="text-xl font-extrabold leading-tight tracking-tight text-blue-950 sm:text-2xl" dir="ltr">
             {siteConfig.brandName}
           </h1>
-          <p className="text-xs font-bold text-amber-700" dir="ltr">
+          <p className="mt-0.5 text-xs font-bold text-amber-700 sm:text-sm" dir="ltr">
             {siteConfig.teacherName}
           </p>
 
-          {/* Compact Styled Welcome Message */}
-          <div className="relative mt-2.5 overflow-hidden rounded-xl border border-amber-300/80 bg-gradient-to-b from-amber-50/90 via-white to-blue-50/70 px-3 py-2.5 shadow-sm">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-l from-amber-400 via-blue-900 to-amber-400" />
+          {/* Balanced Styled Welcome Message */}
+          <div className="relative mt-3 overflow-hidden rounded-2xl border border-amber-300/80 bg-gradient-to-b from-amber-50/90 via-white to-blue-50/70 px-3.5 py-3 shadow-sm">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-amber-400 via-blue-900 to-amber-400" />
             {isDefaultWelcome ? (
-              <div className="space-y-0.5 text-center leading-snug">
-                <p className="text-[12.5px] font-extrabold text-blue-950">
+              <div className="space-y-1 text-center leading-snug">
+                <p className="text-[13.5px] font-extrabold text-blue-950">
                   أهلاً بكم أولياء الأمور وطلابي الأبطال
                 </p>
-                <p className="text-[11.5px] font-semibold text-slate-700">
+                <p className="text-xs font-semibold text-slate-700 sm:text-[13px]">
                   في برنامج{' '}
                   <span dir="ltr" className="font-extrabold text-blue-800">
                     Super Mind
@@ -126,30 +126,30 @@ export function LoginWelcomeScreen({
                     Miss Fatma Eldeep
                   </span>
                 </p>
-                <p className="pt-0.5 text-[11.5px] font-extrabold text-amber-800">
+                <p className="pt-0.5 text-xs font-extrabold text-amber-800 sm:text-[13px]">
                   {siteConfig.tagline || 'فكّر أسرع.. احسب أذكى.'}
                 </p>
               </div>
             ) : (
-              <p className="whitespace-pre-line text-center text-xs font-bold leading-snug text-blue-950">
+              <p className="whitespace-pre-line text-center text-[13px] font-bold leading-relaxed text-blue-950">
                 {welcomeMessage}
               </p>
             )}
           </div>
         </div>
 
-        {/* Compact Login Form */}
-        <form onSubmit={handleSubmit} className="mt-3.5 space-y-2.5">
+        {/* Balanced Login Form */}
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <div>
             <label
               htmlFor="gate-username"
-              className="mb-1 block text-[11px] font-bold text-slate-700"
+              className="mb-1 block text-xs font-bold text-slate-700"
             >
               اسم المستخدم
             </label>
             <div className="relative">
               <User
-                className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
               />
               <input
@@ -161,7 +161,7 @@ export function LoginWelcomeScreen({
                 placeholder="username"
                 dir="ltr"
                 required
-                className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50 pl-3 pr-9 font-mono text-xs text-slate-900 focus:border-blue-700 focus:bg-white sm:text-sm"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-slate-50 pl-3.5 pr-9 font-mono text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
               />
             </div>
           </div>
@@ -169,13 +169,13 @@ export function LoginWelcomeScreen({
           <div>
             <label
               htmlFor="gate-password"
-              className="mb-1 block text-[11px] font-bold text-slate-700"
+              className="mb-1 block text-xs font-bold text-slate-700"
             >
               كلمة المرور
             </label>
             <div className="relative">
               <Lock
-                className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
               />
               <input
@@ -187,13 +187,13 @@ export function LoginWelcomeScreen({
                 placeholder="••••••"
                 dir="ltr"
                 required
-                className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50 pl-3 pr-9 font-mono text-xs text-slate-900 focus:border-blue-700 focus:bg-white sm:text-sm"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-slate-50 pl-3.5 pr-9 font-mono text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
               />
             </div>
           </div>
 
           {error && (
-            <p className="rounded-lg bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700">
+            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
               {error}
             </p>
           )}
@@ -202,9 +202,9 @@ export function LoginWelcomeScreen({
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-blue-900 px-3 text-xs font-bold text-white transition-colors hover:bg-blue-800 disabled:opacity-60 sm:text-sm"
+              className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl ${theme.primaryBg} ${theme.primaryHover} px-4 text-sm font-bold text-white transition-colors disabled:opacity-60`}
             >
-              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              <LogIn className="h-4 w-4" aria-hidden="true" />
               {loading ? 'جاري الدخول...' : 'تسجيل الدخول'}
             </button>
 
@@ -212,16 +212,16 @@ export function LoginWelcomeScreen({
               type="button"
               disabled={loading}
               onClick={() => void handleFingerprintLogin()}
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60 sm:text-sm"
+              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
             >
-              <Fingerprint className="h-4 w-4 text-amber-700" aria-hidden="true" />
+              <Fingerprint className="h-4.5 w-4.5 text-amber-700" aria-hidden="true" />
               الدخول بالبصمة
             </button>
           </div>
         </form>
       </div>
 
-      <p className="mt-2.5 text-center text-[11px] font-semibold text-slate-300/90">
+      <p className="mt-3 text-center text-xs font-semibold text-slate-300/90">
         {siteConfig.tagline} · {siteConfig.brandName}
       </p>
     </div>

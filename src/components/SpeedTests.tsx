@@ -31,6 +31,7 @@ interface SpeedTestsProps {
   selectedAge: number;
   onChangeAge: (age: number) => void;
   onRecordResult?: (record: Omit<EvaluationRecord, 'id' | 'createdAt'>) => void;
+  lockedMode?: TestMode;
 }
 
 interface QuizQuestion {
@@ -155,9 +156,14 @@ export function SpeedTests({
   selectedAge,
   onChangeAge,
   onRecordResult,
+  lockedMode,
 }: SpeedTestsProps) {
   const agePreset = getAgePreset(selectedAge);
-  const [mode, setMode] = useState<TestMode>('flash');
+  const [mode, setMode] = useState<TestMode>(lockedMode ?? 'flash');
+
+  useEffect(() => {
+    if (lockedMode) setMode(lockedMode);
+  }, [lockedMode]);
 
   // Flash Anzan settings synced from selected age
   const [flashDigits, setFlashDigits] = useState<1 | 2 | 3>(agePreset.flash.digits);
@@ -484,17 +490,22 @@ export function SpeedTests({
   const currentStageKey = activeStageAge(selectedAge);
 
   return (
-    <section id="tests" className="mx-auto max-w-6xl px-3 py-12 sm:px-6 sm:py-16">
-      <div className="mx-auto mb-8 max-w-2xl text-center">
-        <p className="mb-2 text-sm font-bold text-blue-800">تدريب الفلاش والسرعة حسب العمر</p>
-        <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
-          اختبارات السرعة (Super Mind)
-        </h2>
-        <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
-          اختر عمر الطالب من 4 إلى 16 سنة ليتم ضبط صعوبة الاختبارات وسرعتها تلقائياً بما يناسب
-          مرحلته.
-        </p>
-      </div>
+    <section
+      id="tests"
+      className={lockedMode ? 'mx-auto max-w-6xl' : 'mx-auto max-w-6xl px-3 py-12 sm:px-6 sm:py-16'}
+    >
+      {!lockedMode && (
+        <div className="mx-auto mb-8 max-w-2xl text-center">
+          <p className="mb-2 text-sm font-bold text-blue-800">تدريب الفلاش والسرعة حسب العمر</p>
+          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
+            اختبارات السرعة (Super Mind)
+          </h2>
+          <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
+            اختر عمر الطالب من 4 إلى 16 سنة ليتم ضبط صعوبة الاختبارات وسرعتها تلقائياً بما يناسب
+            مرحلته.
+          </p>
+        </div>
+      )}
 
       {/* Age Selector Panel (4 to 16 years) */}
       <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-6">
@@ -558,43 +569,45 @@ export function SpeedTests({
         </div>
       </div>
 
-      {/* Mode Switcher */}
-      <div className="mb-6 flex justify-center">
-        <div
-          role="tablist"
-          aria-label="نوع اختبار السرعة"
-          className="inline-flex flex-wrap justify-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/90 p-1.5"
-        >
-          <button
-            role="tab"
-            type="button"
-            aria-selected={mode === 'flash'}
-            onClick={() => setMode('flash')}
-            className={`inline-flex min-h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:px-5 sm:text-sm ${
-              mode === 'flash'
-                ? 'bg-white text-blue-950 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+      {/* Mode Switcher (hidden when embedded in TestsHub with a dedicated icon tab) */}
+      {!lockedMode && (
+        <div className="mb-6 flex justify-center">
+          <div
+            role="tablist"
+            aria-label="نوع اختبار السرعة"
+            className="inline-flex flex-wrap justify-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/90 p-1.5"
           >
-            <Zap className="h-4 w-4" aria-hidden="true" />
-            اختبار الفلاش (Flash Anzan)
-          </button>
-          <button
-            role="tab"
-            type="button"
-            aria-selected={mode === 'quiz'}
-            onClick={() => setMode('quiz')}
-            className={`inline-flex min-h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:px-5 sm:text-sm ${
-              mode === 'quiz'
-                ? 'bg-white text-blue-950 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Timer className="h-4 w-4" aria-hidden="true" />
-            تحدي السرعة ({quizDuration} ثانية)
-          </button>
+            <button
+              role="tab"
+              type="button"
+              aria-selected={mode === 'flash'}
+              onClick={() => setMode('flash')}
+              className={`inline-flex min-h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:px-5 sm:text-sm ${
+                mode === 'flash'
+                  ? 'bg-white text-blue-950 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Zap className="h-4 w-4" aria-hidden="true" />
+              اختبار الفلاش (Flash Anzan)
+            </button>
+            <button
+              role="tab"
+              type="button"
+              aria-selected={mode === 'quiz'}
+              onClick={() => setMode('quiz')}
+              className={`inline-flex min-h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:px-5 sm:text-sm ${
+                mode === 'quiz'
+                  ? 'bg-white text-blue-950 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Timer className="h-4 w-4" aria-hidden="true" />
+              تحدي السرعة ({quizDuration} ثانية)
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Flash Anzan Card */}
       {mode === 'flash' && (

@@ -10,6 +10,8 @@ import {
 } from '../types/exams';
 import {
   CertificateRecord,
+  ChatMessage,
+  ChatThreadSummary,
   CustomHomeBlock,
   ProgramTrack,
   PublicPlatformData,
@@ -329,4 +331,19 @@ export const api = {
     apiRequest<{ ok: boolean }>(`/api/auth/webauthn/credentials/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
+
+  // Persistent Student/Parent <-> Teacher Chat
+  getMessages: (studentId?: string) =>
+    apiRequest<{ studentId: string; studentName: string; messages: ChatMessage[] }>(
+      studentId ? `/api/messages?studentId=${encodeURIComponent(studentId)}` : '/api/messages'
+    ),
+  sendMessage: (payload: { text: string; studentId?: string }) =>
+    apiRequest<{ message: ChatMessage }>('/api/messages', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMessageThreads: () =>
+    apiRequest<{ threads: ChatThreadSummary[] }>('/api/messages/threads'),
+  getUnreadMessagesCount: () =>
+    apiRequest<{ unread: number }>('/api/messages/unread'),
 };

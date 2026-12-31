@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
 import {
+  ABACUS_THEME_META,
+  AbacusTheme,
   AnnouncementTone,
   CustomBlockAccent,
   CustomHomeBlock,
@@ -325,6 +327,33 @@ export function OwnerInterfaceTab({
                     >
                       <span className={`h-4 w-4 shrink-0 rounded-full ${meta.swatch}`} />
                       <span>{meta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="mb-2 block text-xs font-bold text-slate-700">
+                لون المعداد الافتراضي (السوروبان)
+              </span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {(Object.keys(ABACUS_THEME_META) as AbacusTheme[]).map((themeId) => {
+                  const meta = ABACUS_THEME_META[themeId];
+                  const active = (draft.abacusTheme || 'classic') === themeId;
+                  return (
+                    <button
+                      key={themeId}
+                      type="button"
+                      onClick={() => setField('abacusTheme', themeId)}
+                      className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold transition-colors ${
+                        active
+                          ? 'border-blue-900 bg-blue-50 text-blue-950'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className={`h-3.5 w-3.5 shrink-0 rounded-full ${meta.swatch}`} />
+                      <span className="truncate">{meta.label}</span>
                     </button>
                   );
                 })}
