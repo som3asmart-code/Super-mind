@@ -4,21 +4,25 @@ import { Footer } from './components/Footer';
 import { GallerySection } from './components/GallerySection';
 import { Header } from './components/Header';
 import { HomeOverview } from './components/HomeOverview';
+import { OwnerDashboard } from './components/OwnerDashboard';
 import { ProgramGuide } from './components/ProgramGuide';
 import { SorobanAbacus } from './components/SorobanAbacus';
 import { SpeedTests } from './components/SpeedTests';
 import { TeacherModal } from './components/TeacherModal';
+import { TimedExamRunner } from './components/TimedExamRunner';
 import {
   AppView,
   EVALUATION_STORAGE_KEY,
   EvaluationRecord,
 } from './types/evaluation';
+import { AuthSessionUser, TimedExamConfig } from './types/exams';
 import {
   DEFAULT_TEACHER_PROFILE,
   GalleryPhoto,
   STORAGE_KEYS,
   TeacherProfile,
 } from './types/ucmas';
+import { api, setAuthToken } from './utils/api';
 import { readStorage, removeStorage, writeStorage } from './utils/storage';
 
 export default function App() {
@@ -46,7 +50,26 @@ export default function App() {
     readStorage<EvaluationRecord[]>(EVALUATION_STORAGE_KEY, [])
   );
 
+  // Server-backed session (token kept strictly in React/JS memory) & exam configs
+  const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
+  const [publicExams, setPublicExams] = useState<TimedExamConfig[]>([]);
+  const [requireStudentLogin, setRequireStudentLogin] = useState(false);
+
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const refreshPublicExams = useCallback(async () => {
+    try {
+      const res = await api.getPublicExams();
+      setPublicExams(res.exams);
+      setRequireStudentLogin(res.requireStudentLogin);
+    } catch {
+      // Keep current list on transient error
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPublicExams();
+  }, [refreshPublicExams]);
 
   const handleNavigate = (view: AppView) => {
     setActiveView(view);
@@ -120,13 +143,17 @@ export default function App() {
     writeStorage(STORAGE_KEYS.gallery, next);
   };
 
+  const handleLogout = () => {
+    setAuthToken(null);
+    setSessionUser(null);
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <Header
         brandName="سوبر مايند | Super Mind"
         activeView={activeView}
         onNavigate={handleNavigate}
-        onOpenCustomize={() => setIsModalOpen(true)}
       />
 
       <main className="flex-1">
@@ -154,6 +181,27 @@ export default function App() {
 
         {activeView === 'tests' && (
           <div className="animate-stage-pop">
+            <section className="mx-auto max-w-6xl px-3 pt-8 sm:px-6 sm:pt-12">
+              <div className="mx-auto mb-6 max-w-2xl text-center">
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                  الاختبارات المحددة بوقت
+                </h1>
+              </div>
+              <TimedExamRunner
+                exams={publicExams}
+                requireStudentLogin={requireStudentLogin}
+                sessionUser={sessionUser}
+                selectedAge={selectedAge}
+                soundEnabled={soundEnabled}
+                onLoginSuccess={(user) => {
+                  setSessionUser(user);
+                  if (user.age) handleChangeAge(user.age);
+                }}
+                onLogout={handleLogout}
+                onRecordEvaluation={handleAddRecord}
+              />
+            </section>
+
             <SpeedTests
               soundEnabled={soundEnabled}
               selectedAge={selectedAge}
@@ -189,6 +237,17 @@ export default function App() {
               onAddRecord={handleAddRecord}
               onClearRecords={handleClearRecords}
               onNavigate={handleNavigate}
+            />
+          </div>
+        )}
+
+        {activeView === 'owner' && (
+          <div className="animate-stage-pop">
+            <OwnerDashboard
+              sessionUser={sessionUser}
+              onSessionChange={setSessionUser}
+              onPublicDataChanged={() => void refreshPublicExams()}
+              onOpenTeacherModal={() => setIsModalOpen(true)}
             />
           </div>
         )}

@@ -1,11 +1,10 @@
-import { BookOpen, ClipboardCheck, Home, SlidersHorizontal, Zap } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Home, ShieldCheck, Zap } from 'lucide-react';
 import { AppView } from '../types/evaluation';
 
 interface HeaderProps {
   brandName: string;
   activeView: AppView;
   onNavigate: (view: AppView) => void;
-  onOpenCustomize: () => void;
 }
 
 const NAV_ITEMS: { id: AppView; label: string; icon: typeof Home }[] = [
@@ -15,12 +14,7 @@ const NAV_ITEMS: { id: AppView; label: string; icon: typeof Home }[] = [
   { id: 'evaluate', label: 'التقييم', icon: ClipboardCheck },
 ];
 
-export function Header({
-  brandName,
-  activeView,
-  onNavigate,
-  onOpenCustomize,
-}: HeaderProps) {
+export function Header({ brandName, activeView, onNavigate }: HeaderProps) {
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
@@ -59,16 +53,21 @@ export function Header({
             })}
           </nav>
 
-          {/* Zone 3: Single primary action */}
+          {/* Zone 3: Owner dashboard entry */}
           <div className="flex shrink-0 items-center">
             <button
               type="button"
-              onClick={onOpenCustomize}
-              className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl bg-blue-900 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 sm:px-4 sm:text-sm"
+              onClick={() => onNavigate('owner')}
+              aria-current={activeView === 'owner' ? 'page' : undefined}
+              className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 sm:px-4 sm:text-sm ${
+                activeView === 'owner'
+                  ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                  : 'bg-blue-900 text-white hover:bg-blue-800'
+              }`}
             >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">تخصيص المعلم</span>
-              <span className="sm:hidden">المعلم</span>
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">لوحة المالك</span>
+              <span className="sm:hidden">المالك</span>
             </button>
           </div>
         </div>

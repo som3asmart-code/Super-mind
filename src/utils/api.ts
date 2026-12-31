@@ -1,0 +1,162 @@
+import {
+  AuthSessionUser,
+  AuthStatusResponse,
+  ExamAttemptRecord,
+  ExamDifficulty,
+  MathOperation,
+  StudentUserPublic,
+  TimedExamConfig,
+} from '../types/exams';
+
+let memoryToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  memoryToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return memoryToken;
+}
+
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((options.headers as Record<string, string>) || {}),
+  };
+
+  if (memoryToken) {
+    headers.Authorization = `Bearer ${memoryToken}`;
+  }
+
+  const res = await fetch(path, {
+    ...options,
+    headers,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  if (!res.ok) {
+    throw new Error(data.error || 'حدث خطأ أثناء الاتصال بالخادم.');
+  }
+  return data;
+}
+
+export const api = {
+  authStatus: () => apiRequest<AuthStatusResponse>('/api/auth/status'),
+  ownerSetup: (password: string) =>
+    apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/owner-setup', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+  ownerLogin: (password: string) =>
+    apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/owner-login', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+  studentLogin: (username: string, password: string) =>
+    apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  me: () => apiRequest<{ user: AuthSessionUser }>('/api/auth/me'),
+
+  getPublicExams: () =>
+    apiRequest<{ requireStudentLogin: boolean; exams: TimedExamConfig[] }>('/api/exams'),
+  submitAttempt: (payload: {
+    examId: string;
+    score: number;
+    answered: number;
+    timeSpentSeconds: number;
+    age: number;
+  }) =>
+    apiRequest<{ attempt: ExamAttemptRecord }>('/api/exams/attempts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Admin
+  adminGetSettings: () =>
+    apiRequest<{ requireStudentLogin: boolean; ownerEnvManaged: boolean }>(
+      '/api/admin/settings'
+    ),
+  adminUpdateSettings: (requireStudentLogin: boolean) =>
+    apiRequest<{ requireStudentLogin: boolean }>('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ requireStudentLogin }),
+    }),
+  adminChangeOwnerPassword: (newPassword: string) =>
+    apiRequest<{ ok: boolean }>('/api/admin/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    }),
+
+  adminGetExams: () => apiRequest<{ exams: TimedExamConfig[] }>('/api/admin/exams'),
+  adminCreateExam: (payload: {
+    title: string;
+    durationSeconds: number;
+    questionCount: number;
+    operations: MathOperation[];
+    difficulty: ExamDifficulty;
+    active: boolean;
+  }) =>
+    apiRequest<{ exam: TimedExamConfig }>('/api/admin/exams', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminUpdateExam: (
+    id: string,
+    payload: Partial<{
+      title: string;
+      durationSeconds: number;
+      questionCount: number;
+      operations: MathOperation[];
+      difficulty: ExamDifficulty;
+      active: boolean;
+    }>
+  ) =>
+    apiRequest<{ exam: TimedExamConfig }>(`/api/admin/exams/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteExam: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/admin/exams/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  adminGetUsers: () => apiRequest<{ users: StudentUserPublic[] }>('/api/admin/users'),
+  adminCreateUser: (payload: {
+    username: string;
+    displayName: string;
+    password: string;
+    age: number;
+    active: boolean;
+  }) =>
+    apiRequest<{ user: StudentUserPublic }>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminUpdateUser: (
+    id: string,
+    payload: Partial<{
+      username: string;
+      displayName: string;
+      password: string;
+      age: number;
+      active: boolean;
+    }>
+  ) =>
+    apiRequest<{ user: StudentUserPublic }>(`/api/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteUser: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/admin/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  adminGetAttempts: () => apiRequest<{ attempts: ExamAttemptRecord[] }>('/api/admin/attempts'),
+  adminClearAttempts: () =>
+    apiRequest<{ ok: boolean }>('/api/admin/attempts', { method: 'DELETE' }),
+};

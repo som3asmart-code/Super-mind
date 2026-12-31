@@ -1,0 +1,741 @@
+import 'dotenv/config';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import express, { NextFunction, Request, Response } from 'express';
+import type {
+  AuthSessionUser,
+  ExamAttemptRecord,
+  ExamDifficulty,
+  MathOperation,
+  StudentUserPublic,
+  TimedExamConfig,
+} from './src/types/exams.ts';
+
+interface StoredUser {
+  id: string;
+  username: string;
+  displayName: string;
+  age: number;
+  passwordHash: string; // saltHex:scryptHex
+  active: boolean;
+  createdAt: number;
+}
+
+interface StoreData {
+  ownerHash: string | null;
+  requireStudentLogin: boolean;
+  exams: TimedExamConfig[];
+  users: StoredUser[];
+  attempts: ExamAttemptRecord[];
+}
+
+interface AuthenticatedRequest extends Request {
+  sessionUser?: AuthSessionUser;
+}
+
+const VALID_OPERATIONS = new Set<MathOperation>([
+  'add',
+  'sub',
+  'mul',
+  'div',
+  'sqrt',
+  'pow2',
+]);
+const VALID_DIFFICULTIES = new Set<ExamDifficulty>(['easy', 'medium', 'hard']);
+
+const PORT = Number(process.env.PORT) || 3000;
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const STORE_PATH = path.join(DATA_DIR, 'store.json');
+const TOKEN_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+const SESSION_SECRET =
+  process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+
+const DEFAULT_EXAMS: TimedExamConfig[] = [
+  {
+    id: 'exam-basic',
+    title: 'اختبار سريع (جمع وطرح)',
+    durationSeconds: 60,
+    questionCount: 15,
+    operations: ['add', 'sub'],
+    difficulty: 'easy',
+    active: true,
+    updatedAt: Date.now(),
+  },
+  {
+    id: 'exam-mixed',
+    title: 'اختبار شامل (ضرب وقسمة وجذور)',
+    durationSeconds: 120,
+    questionCount: 20,
+    operations: ['add', 'sub', 'mul', 'div', 'sqrt'],
+    difficulty: 'medium',
+    active: true,
+    updatedAt: Date.now(),
+  },
+];
+
+function createEmptyStore(): StoreData {
+  return {
+    ownerHash: null,
+    requireStudentLogin: false,
+    exams: DEFAULT_EXAMS,
+    users: [],
+    attempts: [],
+  };
+}
+
+function loadStore(): StoreData {
+  try {
+    if (!fs.existsSync(STORE_PATH)) {
+      const initial = createEmptyStore();
+      saveStore(initial);
+      return initial;
+    }
+    const raw = fs.readFileSync(STORE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<StoreData>;
+    return {
+      ownerHash: typeof parsed.ownerHash === 'string' ? parsed.ownerHash : null,
+      requireStudentLogin: Boolean(parsed.requireStudentLogin),
+      exams: Array.isArray(parsed.exams) ? parsed.exams : DEFAULT_EXAMS,
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
+    };
+  } catch {
+    return createEmptyStore();
+  }
+}
+
+function saveStore(data: StoreData): void {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tempPath = path.join(DATA_DIR, `store.${process.pid}.${Date.now()}.tmp`);
+  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tempPath, STORE_PATH);
+}
+
+let store: StoreData = loadStore();
+
+function getEnvOwnerPasscode(): string {
+  return (process.env.ADMIN_PASSCODE || '').trim();
+}
+
+function isOwnerConfigured(): boolean {
+  return Boolean(getEnvOwnerPasscode() || store.ownerHash);
+}
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPasswordHash(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  if (!salt || !keyHex) return false;
+  try {
+    const derived = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(keyHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+function verifyOwnerPassword(password: string): boolean {
+  const envPass = getEnvOwnerPasscode();
+  if (envPass) {
+    const providedDigest = crypto.createHash('sha256').update(password).digest();
+    const expectedDigest = crypto.createHash('sha256').update(envPass).digest();
+    return crypto.timingSafeEqual(providedDigest, expectedDigest);
+  }
+  if (!store.ownerHash) return false;
+  return verifyPasswordHash(password, store.ownerHash);
+}
+
+function signToken(user: AuthSessionUser): string {
+  const payload = {
+    ...user,
+    exp: Date.now() + TOKEN_TTL_MS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${signature}`;
+}
+
+function verifyToken(token: string): AuthSessionUser | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, providedSig] = parts;
+  if (!encoded || !providedSig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  const sigBuf = Buffer.from(providedSig, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as AuthSessionUser & {
+      exp?: number;
+    };
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    if (parsed.role !== 'owner' && parsed.role !== 'student') return null;
+    return {
+      role: parsed.role,
+      id: parsed.id,
+      username: parsed.username,
+      displayName: parsed.displayName,
+      age: parsed.age,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function toPublicUser(u: StoredUser): StudentUserPublic {
+  return {
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName,
+    age: u.age,
+    active: u.active,
+    createdAt: u.createdAt,
+  };
+}
+
+function extractBearerUser(req: Request): AuthSessionUser | null {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  return verifyToken(header.slice(7).trim());
+}
+
+function attachUser(req: AuthenticatedRequest, _res: Response, next: NextFunction): void {
+  req.sessionUser = extractBearerUser(req) || undefined;
+  next();
+}
+
+function requireOwner(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  if (!req.sessionUser || req.sessionUser.role !== 'owner') {
+    res.status(401).json({ error: 'يلزم تسجيل دخول المالك أولاً.' });
+    return;
+  }
+  next();
+}
+
+// Simple in-memory login throttle per IP
+const loginFailures = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = loginFailures.get(ip);
+  if (!entry || now > entry.resetAt) return true;
+  return entry.count < 12;
+}
+
+function recordLoginFailure(ip: string): void {
+  const now = Date.now();
+  const entry = loginFailures.get(ip);
+  if (!entry || now > entry.resetAt) {
+    loginFailures.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    return;
+  }
+  entry.count += 1;
+}
+
+function clearLoginFailures(ip: string): void {
+  loginFailures.delete(ip);
+}
+
+function sanitizeOperations(input: unknown): MathOperation[] {
+  if (!Array.isArray(input)) return [];
+  const unique = new Set<MathOperation>();
+  for (const item of input) {
+    if (typeof item === 'string' && VALID_OPERATIONS.has(item as MathOperation)) {
+      unique.add(item as MathOperation);
+    }
+  }
+  return Array.from(unique);
+}
+
+function normalizeUsername(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().toLowerCase().replace(/\s+/g, '');
+}
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '200kb' }));
+app.use(attachUser);
+
+// Basic API security headers
+app.use('/api', (_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+// ---- Auth endpoints ----
+app.get('/api/auth/status', (_req, res) => {
+  res.json({
+    ownerConfigured: isOwnerConfigured(),
+    ownerEnvManaged: Boolean(getEnvOwnerPasscode()),
+    requireStudentLogin: store.requireStudentLogin,
+  });
+});
+
+app.get('/api/auth/me', (req: AuthenticatedRequest, res) => {
+  if (!req.sessionUser) {
+    res.status(401).json({ error: 'غير مسجل الدخول.' });
+    return;
+  }
+  // If student, confirm still exists and active
+  if (req.sessionUser.role === 'student') {
+    const found = store.users.find((u) => u.id === req.sessionUser?.id && u.active);
+    if (!found) {
+      res.status(401).json({ error: 'تم تعطيل الحساب أو حذفه.' });
+      return;
+    }
+    res.json({
+      user: {
+        role: 'student',
+        id: found.id,
+        username: found.username,
+        displayName: found.displayName,
+        age: found.age,
+      },
+    });
+    return;
+  }
+  res.json({ user: req.sessionUser });
+});
+
+app.post('/api/auth/owner-setup', (req, res) => {
+  if (isOwnerConfigured()) {
+    res.status(409).json({ error: 'تم إعداد كلمة مرور المالك مسبقاً.' });
+    return;
+  }
+  const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+  if (password.length < 6 || password.length > 100) {
+    res.status(400).json({ error: 'يجب أن تكون كلمة المرور 6 أحرف على الأقل.' });
+    return;
+  }
+  store.ownerHash = hashPassword(password);
+  saveStore(store);
+
+  const user: AuthSessionUser = {
+    role: 'owner',
+    id: 'owner',
+    username: 'owner',
+    displayName: 'المالك',
+  };
+  res.status(201).json({ token: signToken(user), user });
+});
+
+app.post('/api/auth/owner-login', (req, res) => {
+  const ip = req.ip || 'local';
+  if (!checkRateLimit(ip)) {
+    res.status(429).json({ error: 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.' });
+    return;
+  }
+  if (!isOwnerConfigured()) {
+    res.status(400).json({ error: 'لم يتم إعداد كلمة مرور المالك بعد.' });
+    return;
+  }
+  const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+  if (!password || !verifyOwnerPassword(password)) {
+    recordLoginFailure(ip);
+    res.status(401).json({ error: 'كلمة مرور المالك غير صحيحة.' });
+    return;
+  }
+  clearLoginFailures(ip);
+  const user: AuthSessionUser = {
+    role: 'owner',
+    id: 'owner',
+    username: 'owner',
+    displayName: 'المالك',
+  };
+  res.json({ token: signToken(user), user });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const ip = req.ip || 'local';
+  if (!checkRateLimit(ip)) {
+    res.status(429).json({ error: 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.' });
+    return;
+  }
+  const username = normalizeUsername(req.body?.username);
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!username || !password) {
+    res.status(400).json({ error: 'أدخل اسم المستخدم وكلمة المرور.' });
+    return;
+  }
+
+  const found = store.users.find((u) => u.username === username);
+  if (!found || !found.active || !verifyPasswordHash(password, found.passwordHash)) {
+    recordLoginFailure(ip);
+    res.status(401).json({ error: 'بيانات الدخول غير صحيحة أو الحساب غير مفعل.' });
+    return;
+  }
+
+  clearLoginFailures(ip);
+  const user: AuthSessionUser = {
+    role: 'student',
+    id: found.id,
+    username: found.username,
+    displayName: found.displayName,
+    age: found.age,
+  };
+  res.json({ token: signToken(user), user });
+});
+
+// ---- Public exam endpoints ----
+app.get('/api/exams', (_req, res) => {
+  res.json({
+    requireStudentLogin: store.requireStudentLogin,
+    exams: store.exams.filter((e) => e.active),
+  });
+});
+
+app.post('/api/exams/attempts', (req: AuthenticatedRequest, res) => {
+  const user = req.sessionUser;
+  if (store.requireStudentLogin && !user) {
+    res.status(401).json({ error: 'يلزم تسجيل الدخول بحساب الطالب لإجراء وحفظ الاختبار.' });
+    return;
+  }
+  if (user?.role === 'student') {
+    const activeStudent = store.users.find((u) => u.id === user.id && u.active);
+    if (!activeStudent) {
+      res.status(401).json({ error: 'تم تعطيل الحساب أو حذفه.' });
+      return;
+    }
+  }
+
+  const examId = typeof req.body?.examId === 'string' ? req.body.examId : '';
+  const exam = store.exams.find((e) => e.id === examId);
+  if (!exam) {
+    res.status(404).json({ error: 'الاختبار غير موجود.' });
+    return;
+  }
+
+  const score = Math.max(0, Math.min(1000, Math.floor(Number(req.body?.score) || 0)));
+  const answered = Math.max(score, Math.min(1000, Math.floor(Number(req.body?.answered) || 0)));
+  const timeSpentSeconds = Math.max(
+    0,
+    Math.min(exam.durationSeconds + 5, Math.floor(Number(req.body?.timeSpentSeconds) || 0))
+  );
+  const accuracy = answered > 0 ? Math.round((score / answered) * 100) : 0;
+
+  const fallbackAge = Math.max(4, Math.min(16, Math.floor(Number(req.body?.age) || 8)));
+  const attempt: ExamAttemptRecord = {
+    id: `att-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    examId: exam.id,
+    examTitle: exam.title,
+    userId: user?.role === 'student' ? user.id : user?.role === 'owner' ? 'owner' : null,
+    username: user ? user.username : 'guest',
+    displayName: user ? user.displayName : 'زائر',
+    age: user?.age ?? fallbackAge,
+    score,
+    answered,
+    totalQuestions: exam.questionCount,
+    accuracy,
+    durationSeconds: exam.durationSeconds,
+    timeSpentSeconds,
+    operations: exam.operations,
+    createdAt: Date.now(),
+  };
+
+  store.attempts = [attempt, ...store.attempts].slice(0, 300);
+  saveStore(store);
+  res.status(201).json({ attempt });
+});
+
+// ---- Owner Admin endpoints ----
+app.get('/api/admin/settings', requireOwner, (_req, res) => {
+  res.json({
+    requireStudentLogin: store.requireStudentLogin,
+    ownerEnvManaged: Boolean(getEnvOwnerPasscode()),
+  });
+});
+
+app.put('/api/admin/settings', requireOwner, (req, res) => {
+  if (typeof req.body?.requireStudentLogin === 'boolean') {
+    store.requireStudentLogin = req.body.requireStudentLogin;
+    saveStore(store);
+  }
+  res.json({ requireStudentLogin: store.requireStudentLogin });
+});
+
+app.post('/api/admin/change-password', requireOwner, (req, res) => {
+  if (getEnvOwnerPasscode()) {
+    res.status(400).json({
+      error: 'كلمة مرور المالك مضبوطة حالياً عبر متغير البيئة ADMIN_PASSCODE.',
+    });
+    return;
+  }
+  const nextPassword =
+    typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
+  if (nextPassword.length < 6 || nextPassword.length > 100) {
+    res.status(400).json({ error: 'يجب أن تكون كلمة المرور الجديدة 6 أحرف على الأقل.' });
+    return;
+  }
+  store.ownerHash = hashPassword(nextPassword);
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+// Exams CRUD
+app.get('/api/admin/exams', requireOwner, (_req, res) => {
+  res.json({ exams: store.exams });
+});
+
+app.post('/api/admin/exams', requireOwner, (req, res) => {
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 80) : '';
+  const durationSeconds = Math.max(
+    10,
+    Math.min(3600, Math.floor(Number(req.body?.durationSeconds) || 60))
+  );
+  const questionCount = Math.max(
+    0,
+    Math.min(200, Math.floor(Number(req.body?.questionCount) || 0))
+  );
+  const operations = sanitizeOperations(req.body?.operations);
+  const difficulty = VALID_DIFFICULTIES.has(req.body?.difficulty)
+    ? (req.body.difficulty as ExamDifficulty)
+    : 'medium';
+  const active = req.body?.active !== false;
+
+  if (!title) {
+    res.status(400).json({ error: 'أدخل عنوان الاختبار.' });
+    return;
+  }
+  if (operations.length === 0) {
+    res.status(400).json({ error: 'اختر نوعاً واحداً على الأقل من الأسئلة.' });
+    return;
+  }
+
+  const created: TimedExamConfig = {
+    id: `exam-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    title,
+    durationSeconds,
+    questionCount,
+    operations,
+    difficulty,
+    active,
+    updatedAt: Date.now(),
+  };
+
+  store.exams = [created, ...store.exams];
+  saveStore(store);
+  res.status(201).json({ exam: created });
+});
+
+app.put('/api/admin/exams/:id', requireOwner, (req, res) => {
+  const exam = store.exams.find((e) => e.id === req.params.id);
+  if (!exam) {
+    res.status(404).json({ error: 'الاختبار غير موجود.' });
+    return;
+  }
+
+  if (typeof req.body?.title === 'string') {
+    const t = req.body.title.trim().slice(0, 80);
+    if (!t) {
+      res.status(400).json({ error: 'عنوان الاختبار مطلوب.' });
+      return;
+    }
+    exam.title = t;
+  }
+  if (req.body?.durationSeconds !== undefined) {
+    exam.durationSeconds = Math.max(
+      10,
+      Math.min(3600, Math.floor(Number(req.body.durationSeconds) || 60))
+    );
+  }
+  if (req.body?.questionCount !== undefined) {
+    exam.questionCount = Math.max(
+      0,
+      Math.min(200, Math.floor(Number(req.body.questionCount) || 0))
+    );
+  }
+  if (req.body?.operations !== undefined) {
+    const ops = sanitizeOperations(req.body.operations);
+    if (ops.length === 0) {
+      res.status(400).json({ error: 'اختر نوعاً واحداً على الأقل من الأسئلة.' });
+      return;
+    }
+    exam.operations = ops;
+  }
+  if (req.body?.difficulty && VALID_DIFFICULTIES.has(req.body.difficulty)) {
+    exam.difficulty = req.body.difficulty as ExamDifficulty;
+  }
+  if (typeof req.body?.active === 'boolean') {
+    exam.active = req.body.active;
+  }
+  exam.updatedAt = Date.now();
+  saveStore(store);
+  res.json({ exam });
+});
+
+app.delete('/api/admin/exams/:id', requireOwner, (req, res) => {
+  const before = store.exams.length;
+  store.exams = store.exams.filter((e) => e.id !== req.params.id);
+  if (store.exams.length === before) {
+    res.status(404).json({ error: 'الاختبار غير موجود.' });
+    return;
+  }
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+// Users CRUD
+app.get('/api/admin/users', requireOwner, (_req, res) => {
+  res.json({ users: store.users.map(toPublicUser) });
+});
+
+app.post('/api/admin/users', requireOwner, (req, res) => {
+  const username = normalizeUsername(req.body?.username);
+  const displayName =
+    typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 60) : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const age = Math.max(4, Math.min(16, Math.floor(Number(req.body?.age) || 8)));
+  const active = req.body?.active !== false;
+
+  if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+    res.status(400).json({
+      error: 'اسم المستخدم بالإنجليزية فقط (3–32 حرف أو رقم بدون مسافات).',
+    });
+    return;
+  }
+  if (!displayName) {
+    res.status(400).json({ error: 'أدخل اسم الطالب.' });
+    return;
+  }
+  if (password.length < 4 || password.length > 80) {
+    res.status(400).json({ error: 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.' });
+    return;
+  }
+  if (store.users.some((u) => u.username === username)) {
+    res.status(409).json({ error: 'اسم المستخدم مستخدم بالفعل.' });
+    return;
+  }
+
+  const created: StoredUser = {
+    id: `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    username,
+    displayName,
+    age,
+    passwordHash: hashPassword(password),
+    active,
+    createdAt: Date.now(),
+  };
+
+  store.users = [created, ...store.users];
+  saveStore(store);
+  res.status(201).json({ user: toPublicUser(created) });
+});
+
+app.put('/api/admin/users/:id', requireOwner, (req, res) => {
+  const target = store.users.find((u) => u.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'المستخدم غير موجود.' });
+    return;
+  }
+
+  if (req.body?.username !== undefined) {
+    const nextUsername = normalizeUsername(req.body.username);
+    if (!/^[a-z0-9._-]{3,32}$/.test(nextUsername)) {
+      res.status(400).json({
+        error: 'اسم المستخدم بالإنجليزية فقط (3–32 حرف أو رقم بدون مسافات).',
+      });
+      return;
+    }
+    if (store.users.some((u) => u.id !== target.id && u.username === nextUsername)) {
+      res.status(409).json({ error: 'اسم المستخدم مستخدم بالفعل.' });
+      return;
+    }
+    target.username = nextUsername;
+  }
+  if (typeof req.body?.displayName === 'string') {
+    const name = req.body.displayName.trim().slice(0, 60);
+    if (!name) {
+      res.status(400).json({ error: 'أدخل اسم الطالب.' });
+      return;
+    }
+    target.displayName = name;
+  }
+  if (req.body?.age !== undefined) {
+    target.age = Math.max(4, Math.min(16, Math.floor(Number(req.body.age) || target.age)));
+  }
+  if (typeof req.body?.active === 'boolean') {
+    target.active = req.body.active;
+  }
+  if (typeof req.body?.password === 'string' && req.body.password.length > 0) {
+    if (req.body.password.length < 4 || req.body.password.length > 80) {
+      res.status(400).json({ error: 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.' });
+      return;
+    }
+    target.passwordHash = hashPassword(req.body.password);
+  }
+
+  saveStore(store);
+  res.json({ user: toPublicUser(target) });
+});
+
+app.delete('/api/admin/users/:id', requireOwner, (req, res) => {
+  const before = store.users.length;
+  store.users = store.users.filter((u) => u.id !== req.params.id);
+  if (store.users.length === before) {
+    res.status(404).json({ error: 'المستخدم غير موجود.' });
+    return;
+  }
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+// Attempts view/clear
+app.get('/api/admin/attempts', requireOwner, (_req, res) => {
+  res.json({ attempts: store.attempts });
+});
+
+app.delete('/api/admin/attempts', requireOwner, (_req, res) => {
+  store.attempts = [];
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+// Return JSON 404 for unknown API routes
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'المسار غير موجود.' });
+});
+
+async function startServer() {
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Super Mind server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

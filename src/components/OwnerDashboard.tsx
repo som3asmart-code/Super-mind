@@ -1,0 +1,1108 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  KeyRound,
+  LogOut,
+  Pencil,
+  Plus,
+  Save,
+  ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import { AGE_OPTIONS } from '../data/ageGroups';
+import {
+  ALL_OPERATIONS,
+  AuthSessionUser,
+  AuthStatusResponse,
+  ExamAttemptRecord,
+  ExamDifficulty,
+  MathOperation,
+  OPERATION_META,
+  StudentUserPublic,
+  TimedExamConfig,
+} from '../types/exams';
+import { api, setAuthToken } from '../utils/api';
+import { formatTimerMMSS } from '../utils/examGenerator';
+
+type OwnerTab = 'exams' | 'users' | 'results';
+
+interface OwnerDashboardProps {
+  sessionUser: AuthSessionUser | null;
+  onSessionChange: (user: AuthSessionUser | null) => void;
+  onPublicDataChanged: () => void;
+  onOpenTeacherModal: () => void;
+}
+
+const DIFF_LABELS: Record<ExamDifficulty, string> = {
+  easy: 'سهل',
+  medium: 'متوسط',
+  hard: 'متقدم',
+};
+
+function formatDate(ts: number): string {
+  try {
+    return new Intl.DateTimeFormat('ar-EG', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(ts));
+  } catch {
+    return '';
+  }
+}
+
+export function OwnerDashboard({
+  sessionUser,
+  onSessionChange,
+  onPublicDataChanged,
+  onOpenTeacherModal,
+}: OwnerDashboardProps) {
+  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(true);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<OwnerTab>('exams');
+  const [requireStudentLogin, setRequireStudentLogin] = useState(false);
+  const [ownerEnvManaged, setOwnerEnvManaged] = useState(false);
+
+  const [exams, setExams] = useState<TimedExamConfig[]>([]);
+  const [users, setUsers] = useState<StudentUserPublic[]>([]);
+  const [attempts, setAttempts] = useState<ExamAttemptRecord[]>([]);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Exam form state
+  const [editingExamId, setEditingExamId] = useState<string | null>(null);
+  const [examTitle, setExamTitle] = useState('');
+  const [examMinutes, setExamMinutes] = useState(1);
+  const [examSeconds, setExamSeconds] = useState(0);
+  const [examCount, setExamCount] = useState(15);
+  const [examDifficulty, setExamDifficulty] = useState<ExamDifficulty>('medium');
+  const [examOps, setExamOps] = useState<MathOperation[]>(['add', 'sub']);
+  const [examActive, setExamActive] = useState(true);
+  const [confirmDeleteExamId, setConfirmDeleteExamId] = useState<string | null>(null);
+
+  // User form state
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [uDisplayName, setUDisplayName] = useState('');
+  const [uUsername, setUUsername] = useState('');
+  const [uPassword, setUPassword] = useState('');
+  const [uAge, setUAge] = useState(8);
+  const [uActive, setUActive] = useState(true);
+  const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
+
+  // Owner password change
+  const [showPassChange, setShowPassChange] = useState(false);
+  const [newOwnerPass, setNewOwnerPass] = useState('');
+  const [confirmClearAttempts, setConfirmClearAttempts] = useState(false);
+
+  const isOwner = sessionUser?.role === 'owner';
+
+  const loadStatus = useCallback(async () => {
+    setLoadingStatus(true);
+    try {
+      const s = await api.authStatus();
+      setAuthStatus(s);
+    } catch {
+      setAuthError('تعذر الاتصال بالخادم.');
+    } finally {
+      setLoadingStatus(false);
+    }
+  }, []);
+
+  const loadAdminData = useCallback(async () => {
+    try {
+      const [settingsRes, examsRes, usersRes, attemptsRes] = await Promise.all([
+        api.adminGetSettings(),
+        api.adminGetExams(),
+        api.adminGetUsers(),
+        api.adminGetAttempts(),
+      ]);
+      setRequireStudentLogin(settingsRes.requireStudentLogin);
+      setOwnerEnvManaged(settingsRes.ownerEnvManaged);
+      setExams(examsRes.exams);
+      setUsers(usersRes.users);
+      setAttempts(attemptsRes.attempts);
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'تعذر تحميل بيانات لوحة المالك.',
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadStatus();
+  }, [loadStatus]);
+
+  useEffect(() => {
+    if (isOwner) {
+      void loadAdminData();
+    }
+  }, [isOwner, loadAdminData]);
+
+  const showToast = (type: 'ok' | 'err', text: string) => {
+    setFeedback({ type, text });
+    window.setTimeout(() => {
+      setFeedback((prev) => (prev?.text === text ? null : prev));
+    }, 3500);
+  };
+
+  const handleOwnerAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    if (!authStatus) return;
+
+    if (!authStatus.ownerConfigured && passwordInput !== confirmPasswordInput) {
+      setAuthError('كلمتا المرور غير متطابقتين.');
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      const res = authStatus.ownerConfigured
+        ? await api.ownerLogin(passwordInput)
+        : await api.ownerSetup(passwordInput);
+      setAuthToken(res.token);
+      onSessionChange(res.user);
+      setPasswordInput('');
+      setConfirmPasswordInput('');
+      setAuthStatus((prev) => (prev ? { ...prev, ownerConfigured: true } : prev));
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'فشل تسجيل الدخول.');
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleToggleRequireLogin = async () => {
+    const next = !requireStudentLogin;
+    try {
+      const res = await api.adminUpdateSettings(next);
+      setRequireStudentLogin(res.requireStudentLogin);
+      onPublicDataChanged();
+      showToast('ok', next ? 'تم تفعيل إلزام دخول الطالب.' : 'تم إتاحة الاختبار بدون دخول.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر تحديث الإعداد.');
+    }
+  };
+
+  // ---- Exam helpers ----
+  const resetExamForm = () => {
+    setEditingExamId(null);
+    setExamTitle('');
+    setExamMinutes(1);
+    setExamSeconds(0);
+    setExamCount(15);
+    setExamDifficulty('medium');
+    setExamOps(['add', 'sub']);
+    setExamActive(true);
+  };
+
+  const startEditExam = (exam: TimedExamConfig) => {
+    setEditingExamId(exam.id);
+    setExamTitle(exam.title);
+    setExamMinutes(Math.floor(exam.durationSeconds / 60));
+    setExamSeconds(exam.durationSeconds % 60);
+    setExamCount(exam.questionCount);
+    setExamDifficulty(exam.difficulty);
+    setExamOps(exam.operations);
+    setExamActive(exam.active);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const toggleExamOp = (op: MathOperation) => {
+    setExamOps((prev) =>
+      prev.includes(op) ? prev.filter((item) => item !== op) : [...prev, op]
+    );
+  };
+
+  const handleSaveExam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const totalDuration = Math.max(10, Math.min(3600, examMinutes * 60 + examSeconds));
+    if (!examTitle.trim()) {
+      showToast('err', 'أدخل اسم الاختبار.');
+      return;
+    }
+    if (examOps.length === 0) {
+      showToast('err', 'اختر نوعاً واحداً على الأقل.');
+      return;
+    }
+
+    const payload = {
+      title: examTitle.trim(),
+      durationSeconds: totalDuration,
+      questionCount: Math.max(0, Math.min(200, examCount)),
+      operations: examOps,
+      difficulty: examDifficulty,
+      active: examActive,
+    };
+
+    try {
+      if (editingExamId) {
+        await api.adminUpdateExam(editingExamId, payload);
+        showToast('ok', 'تم تحديث الاختبار.');
+      } else {
+        await api.adminCreateExam(payload);
+        showToast('ok', 'تم إضافة الاختبار.');
+      }
+      resetExamForm();
+      await loadAdminData();
+      onPublicDataChanged();
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر حفظ الاختبار.');
+    }
+  };
+
+  const handleDeleteExam = async (id: string) => {
+    try {
+      await api.adminDeleteExam(id);
+      setConfirmDeleteExamId(null);
+      if (editingExamId === id) resetExamForm();
+      await loadAdminData();
+      onPublicDataChanged();
+      showToast('ok', 'تم حذف الاختبار.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر الحذف.');
+    }
+  };
+
+  // ---- User helpers ----
+  const resetUserForm = () => {
+    setEditingUserId(null);
+    setUDisplayName('');
+    setUUsername('');
+    setUPassword('');
+    setUAge(8);
+    setUActive(true);
+  };
+
+  const startEditUser = (u: StudentUserPublic) => {
+    setEditingUserId(u.id);
+    setUDisplayName(u.displayName);
+    setUUsername(u.username);
+    setUPassword('');
+    setUAge(u.age);
+    setUActive(u.active);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSaveUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (editingUserId) {
+        await api.adminUpdateUser(editingUserId, {
+          displayName: uDisplayName,
+          username: uUsername,
+          age: uAge,
+          active: uActive,
+          ...(uPassword.trim() ? { password: uPassword } : {}),
+        });
+        showToast('ok', 'تم تعديل بيانات المستخدم.');
+      } else {
+        await api.adminCreateUser({
+          displayName: uDisplayName,
+          username: uUsername,
+          password: uPassword,
+          age: uAge,
+          active: uActive,
+        });
+        showToast('ok', 'تم إضافة المستخدم.');
+      }
+      resetUserForm();
+      await loadAdminData();
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر حفظ المستخدم.');
+    }
+  };
+
+  const handleDeleteUser = async (id: string) => {
+    try {
+      await api.adminDeleteUser(id);
+      setConfirmDeleteUserId(null);
+      if (editingUserId === id) resetUserForm();
+      await loadAdminData();
+      showToast('ok', 'تم حذف المستخدم.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر الحذف.');
+    }
+  };
+
+  const handleChangeOwnerPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.adminChangeOwnerPassword(newOwnerPass);
+      setNewOwnerPass('');
+      setShowPassChange(false);
+      showToast('ok', 'تم تغيير كلمة مرور المالك.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر تغيير كلمة المرور.');
+    }
+  };
+
+  const handleClearAttempts = async () => {
+    try {
+      await api.adminClearAttempts();
+      setAttempts([]);
+      setConfirmClearAttempts(false);
+      showToast('ok', 'تم مسح سجل النتائج.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر مسح النتائج.');
+    }
+  };
+
+  if (loadingStatus) {
+    return (
+      <section className="mx-auto max-w-4xl px-4 py-16 text-center text-sm font-bold text-slate-600">
+        جاري التحقق من حالة لوحة المالك...
+      </section>
+    );
+  }
+
+  // First-run setup OR login screen for Owner
+  if (!isOwner) {
+    const needsSetup = Boolean(authStatus && !authStatus.ownerConfigured);
+    return (
+      <section className="mx-auto max-w-md px-4 py-12 sm:py-16">
+        <form
+          onSubmit={handleOwnerAuth}
+          className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+        >
+          <div className="mb-6 text-center">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-900 text-white">
+              <ShieldCheck className="h-7 w-7" aria-hidden="true" />
+            </div>
+            <h1 className="text-2xl font-extrabold text-slate-900">
+              {needsSetup ? 'إعداد كلمة مرور المالك' : 'دخول المالك'}
+            </h1>
+            {needsSetup && (
+              <p className="mt-1.5 text-xs text-slate-600">
+                قم بإنشاء كلمة مرور المالك لإدارة الاختبارات والمستخدمين.
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label
+                htmlFor="owner-pass"
+                className="mb-1.5 block text-xs font-bold text-slate-700"
+              >
+                كلمة المرور
+              </label>
+              <input
+                id="owner-pass"
+                type="password"
+                autoComplete={needsSetup ? 'new-password' : 'current-password'}
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                dir="ltr"
+                minLength={needsSetup ? 6 : 1}
+                required
+                placeholder="••••••"
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 font-mono text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
+              />
+            </div>
+
+            {needsSetup && (
+              <div>
+                <label
+                  htmlFor="owner-pass-confirm"
+                  className="mb-1.5 block text-xs font-bold text-slate-700"
+                >
+                  تأكيد كلمة المرور
+                </label>
+                <input
+                  id="owner-pass-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                  dir="ltr"
+                  minLength={6}
+                  required
+                  placeholder="••••••"
+                  className="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 font-mono text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
+                />
+              </div>
+            )}
+
+            {authError && (
+              <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 text-sm font-bold text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+            >
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              {authSubmitting
+                ? 'جاري التحقق...'
+                : needsSetup
+                  ? 'حفظ ودخول المالك'
+                  : 'دخول لوحة المالك'}
+            </button>
+          </div>
+        </form>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mx-auto max-w-6xl px-3 py-8 sm:px-6 sm:py-10">
+      {/* Top Admin Header */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-900 text-white">
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">لوحة المالك</h1>
+            <p className="text-xs font-semibold text-slate-500">
+              إدارة الاختبارات والوقت · المستخدمون · النتائج
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenTeacherModal}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            بيانات المعلمة
+          </button>
+
+          {!ownerEnvManaged && (
+            <button
+              type="button"
+              onClick={() => setShowPassChange((v) => !v)}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              كلمة المرور
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setAuthToken(null);
+              onSessionChange(null);
+            }}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            خروج
+          </button>
+        </div>
+      </div>
+
+      {/* Inline owner password change */}
+      {showPassChange && !ownerEnvManaged && (
+        <form
+          onSubmit={handleChangeOwnerPassword}
+          className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+        >
+          <div className="flex-1 min-w-[200px]">
+            <label htmlFor="new-owner-pass" className="mb-1 block text-xs font-bold text-slate-700">
+              كلمة مرور المالك الجديدة
+            </label>
+            <input
+              id="new-owner-pass"
+              type="password"
+              value={newOwnerPass}
+              onChange={(e) => setNewOwnerPass(e.target.value)}
+              minLength={6}
+              required
+              dir="ltr"
+              className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            className="min-h-10 cursor-pointer rounded-xl bg-blue-900 px-5 text-xs font-bold text-white hover:bg-blue-800"
+          >
+            حفظ
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPassChange(false)}
+            className="min-h-10 cursor-pointer rounded-xl border border-slate-300 px-3 text-xs font-bold text-slate-600"
+          >
+            إلغاء
+          </button>
+        </form>
+      )}
+
+      {/* Toast message */}
+      {feedback && (
+        <div
+          className={`mb-5 rounded-xl border px-4 py-3 text-sm font-bold ${
+            feedback.type === 'ok'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+              : 'border-rose-300 bg-rose-50 text-rose-900'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
+          {(
+            [
+              { id: 'exams', label: 'الاختبارات والوقت', icon: Clock },
+              { id: 'users', label: `المستخدمون (${users.length})`, icon: Users },
+              { id: 'results', label: `النتائج (${attempts.length})`, icon: CheckCircle2 },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-xs font-bold transition-colors sm:text-sm ${
+                  active ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Toggle require student login */}
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 sm:text-sm">
+          <input
+            type="checkbox"
+            checked={requireStudentLogin}
+            onChange={() => void handleToggleRequireLogin()}
+            className="h-4 w-4 accent-blue-900"
+          />
+          <span>إلزام دخول الطالب (يوزر وباسورد)</span>
+        </label>
+      </div>
+
+      {/* TAB 1: EXAMS & TIME */}
+      {activeTab === 'exams' && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <form
+            onSubmit={handleSaveExam}
+            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-slate-900">
+                {editingExamId ? 'تعديل اختبار' : 'إضافة اختبار جديد'}
+              </h2>
+              {editingExamId && (
+                <button
+                  type="button"
+                  onClick={resetExamForm}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800"
+                >
+                  <X className="h-4 w-4" />
+                  إلغاء
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="exam-title" className="mb-1 block text-xs font-bold text-slate-700">
+                اسم الاختبار
+              </label>
+              <input
+                id="exam-title"
+                type="text"
+                value={examTitle}
+                onChange={(e) => setExamTitle(e.target.value)}
+                required
+                placeholder="مثال: اختبار ضرب وجذور"
+                className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div>
+                <label htmlFor="exam-min" className="mb-1 block text-xs font-bold text-slate-700">
+                  دقائق
+                </label>
+                <input
+                  id="exam-min"
+                  type="number"
+                  min={0}
+                  max={60}
+                  value={examMinutes}
+                  onChange={(e) => setExamMinutes(Math.max(0, Number(e.target.value) || 0))}
+                  dir="ltr"
+                  className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-center font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="exam-sec" className="mb-1 block text-xs font-bold text-slate-700">
+                  ثوانٍ
+                </label>
+                <input
+                  id="exam-sec"
+                  type="number"
+                  min={0}
+                  max={59}
+                  value={examSeconds}
+                  onChange={(e) =>
+                    setExamSeconds(Math.max(0, Math.min(59, Number(e.target.value) || 0)))
+                  }
+                  dir="ltr"
+                  className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-center font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="exam-count" className="mb-1 block text-xs font-bold text-slate-700">
+                  عدد الأسئلة
+                </label>
+                <input
+                  id="exam-count"
+                  type="number"
+                  min={0}
+                  max={200}
+                  value={examCount}
+                  onChange={(e) => setExamCount(Math.max(0, Number(e.target.value) || 0))}
+                  dir="ltr"
+                  className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-center font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <span className="mb-2 block text-xs font-bold text-slate-700">أنواع الأسئلة</span>
+              <div className="grid grid-cols-3 gap-2">
+                {ALL_OPERATIONS.map((op) => {
+                  const selected = examOps.includes(op);
+                  return (
+                    <button
+                      key={op}
+                      type="button"
+                      onClick={() => toggleExamOp(op)}
+                      className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold transition-colors ${
+                        selected
+                          ? 'border-blue-900 bg-blue-900 text-white'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="font-mono text-sm">{OPERATION_META[op].symbol}</span>
+                      <span>{OPERATION_META[op].label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="exam-diff" className="mb-1 block text-xs font-bold text-slate-700">
+                  المستوى
+                </label>
+                <select
+                  id="exam-diff"
+                  value={examDifficulty}
+                  onChange={(e) => setExamDifficulty(e.target.value as ExamDifficulty)}
+                  className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-semibold"
+                >
+                  <option value="easy">سهل</option>
+                  <option value="medium">متوسط</option>
+                  <option value="hard">متقدم</option>
+                </select>
+              </div>
+              <label className="mt-5 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={examActive}
+                  onChange={(e) => setExamActive(e.target.checked)}
+                  className="h-4 w-4 accent-blue-900"
+                />
+                مفعل للطلاب
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 text-sm font-bold text-white hover:bg-blue-800"
+            >
+              {editingExamId ? <Save className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {editingExamId ? 'حفظ التعديلات' : 'إضافة الاختبار'}
+            </button>
+          </form>
+
+          {/* Existing exams list */}
+          <div className="space-y-3 lg:col-span-7">
+            {exams.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm font-bold text-slate-500">
+                لا توجد اختبارات مضافة بعد.
+              </div>
+            ) : (
+              exams.map((exam) => (
+                <div
+                  key={exam.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-extrabold text-slate-900">{exam.title}</h3>
+                      {!exam.active && (
+                        <span className="text-xs font-bold text-rose-600">موقوف</span>
+                      )}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+                      <span dir="ltr" className="font-mono text-blue-900 tabular-nums">
+                        {formatTimerMMSS(exam.durationSeconds)}
+                      </span>
+                      <span>·</span>
+                      <span>{exam.questionCount > 0 ? `${exam.questionCount} سؤال` : 'مفتوح'}</span>
+                      <span>·</span>
+                      <span>{DIFF_LABELS[exam.difficulty]}</span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1 font-mono text-slate-800">
+                        {exam.operations.map((op) => OPERATION_META[op].symbol).join(' ')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => startEditExam(exam)}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      تعديل
+                    </button>
+
+                    {confirmDeleteExamId === exam.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteExam(exam.id)}
+                          className="min-h-9 cursor-pointer rounded-xl bg-rose-600 px-3 text-xs font-bold text-white"
+                        >
+                          تأكيد
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteExamId(null)}
+                          className="min-h-9 cursor-pointer rounded-xl px-2 text-xs font-semibold text-slate-500"
+                        >
+                          إلغاء
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteExamId(exam.id)}
+                        aria-label={`حذف ${exam.title}`}
+                        className="inline-flex min-h-9 cursor-pointer items-center rounded-xl border border-slate-200 px-2.5 text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: USERS CRUD */}
+      {activeTab === 'users' && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <form
+            onSubmit={handleSaveUser}
+            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-slate-900">
+                {editingUserId ? 'تعديل مستخدم' : 'إضافة مستخدم جديد'}
+              </h2>
+              {editingUserId && (
+                <button
+                  type="button"
+                  onClick={resetUserForm}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800"
+                >
+                  <X className="h-4 w-4" />
+                  إلغاء
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="u-name" className="mb-1 block text-xs font-bold text-slate-700">
+                اسم الطالب
+              </label>
+              <input
+                id="u-name"
+                type="text"
+                value={uDisplayName}
+                onChange={(e) => setUDisplayName(e.target.value)}
+                required
+                placeholder="مثال: أحمد علي"
+                className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="u-username" className="mb-1 block text-xs font-bold text-slate-700">
+                اسم المستخدم (User)
+              </label>
+              <input
+                id="u-username"
+                type="text"
+                value={uUsername}
+                onChange={(e) => setUUsername(e.target.value)}
+                required
+                dir="ltr"
+                placeholder="ahmed2026"
+                className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="u-pass" className="mb-1 block text-xs font-bold text-slate-700">
+                {editingUserId ? 'كلمة مرور جديدة (اتركها فارغة للإبقاء)' : 'كلمة المرور (Password)'}
+              </label>
+              <input
+                id="u-pass"
+                type="password"
+                value={uPassword}
+                onChange={(e) => setUPassword(e.target.value)}
+                required={!editingUserId}
+                dir="ltr"
+                placeholder="••••••"
+                className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="u-age" className="mb-1 block text-xs font-bold text-slate-700">
+                  العمر
+                </label>
+                <select
+                  id="u-age"
+                  value={uAge}
+                  onChange={(e) => setUAge(Number(e.target.value))}
+                  className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-semibold"
+                >
+                  {AGE_OPTIONS.map((age) => (
+                    <option key={age} value={age}>
+                      {age} {age <= 10 ? 'سنوات' : 'سنة'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <label className="mt-5 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={uActive}
+                  onChange={(e) => setUActive(e.target.checked)}
+                  className="h-4 w-4 accent-blue-900"
+                />
+                حساب مفعل
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 text-sm font-bold text-white hover:bg-blue-800"
+            >
+              {editingUserId ? <Save className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+              {editingUserId ? 'حفظ التعديلات' : 'إضافة المستخدم'}
+            </button>
+          </form>
+
+          <div className="space-y-3 lg:col-span-7">
+            {users.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm font-bold text-slate-500">
+                لا يوجد مستخدمون مسجلون بعد.
+              </div>
+            ) : (
+              users.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-extrabold text-slate-900">{u.displayName}</h3>
+                      {!u.active && (
+                        <span className="text-xs font-bold text-rose-600">موقوف</span>
+                      )}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+                      <span dir="ltr" className="font-mono text-blue-900">
+                        {u.username}
+                      </span>
+                      <span>·</span>
+                      <span>{u.age} سنة</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => startEditUser(u)}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      تعديل
+                    </button>
+
+                    {confirmDeleteUserId === u.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteUser(u.id)}
+                          className="min-h-9 cursor-pointer rounded-xl bg-rose-600 px-3 text-xs font-bold text-white"
+                        >
+                          تأكيد
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteUserId(null)}
+                          className="min-h-9 cursor-pointer rounded-xl px-2 text-xs font-semibold text-slate-500"
+                        >
+                          إلغاء
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteUserId(u.id)}
+                        aria-label={`حذف ${u.displayName}`}
+                        className="inline-flex min-h-9 cursor-pointer items-center rounded-xl border border-slate-200 px-2.5 text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: STUDENT RESULTS */}
+      {activeTab === 'results' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold text-slate-900">نتائج الاختبارات المحددة بوقت</h2>
+            {attempts.length > 0 && (
+              <div>
+                {confirmClearAttempts ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleClearAttempts()}
+                      className="cursor-pointer rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      تأكيد المسح
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearAttempts(false)}
+                      className="cursor-pointer rounded-xl px-2 py-1.5 text-xs font-semibold text-slate-600"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAttempts(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    مسح السجل
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {attempts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center text-sm font-bold text-slate-500">
+              لا توجد نتائج مسجلة بعد.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-right text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs font-bold text-slate-500">
+                    <th className="py-2.5 pl-3">الطالب</th>
+                    <th className="py-2.5 px-3">الاختبار</th>
+                    <th className="py-2.5 px-3">الدرجة</th>
+                    <th className="py-2.5 px-3">الدقة</th>
+                    <th className="py-2.5 px-3">الوقت</th>
+                    <th className="py-2.5 pr-3">التاريخ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {attempts.map((a) => (
+                    <tr key={a.id}>
+                      <td className="py-3 pl-3">
+                        <div className="font-bold text-slate-900">{a.displayName}</div>
+                        <div className="font-mono text-xs text-slate-500" dir="ltr">
+                          {a.username}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-slate-700">
+                        <div className="font-semibold">{a.examTitle}</div>
+                        <div className="font-mono text-xs text-slate-500">
+                          {a.operations.map((op) => OPERATION_META[op].symbol).join(' ')}
+                        </div>
+                      </td>
+                      <td
+                        dir="ltr"
+                        className="py-3 px-3 text-right font-mono font-bold text-slate-900 tabular-nums"
+                      >
+                        {a.score} / {a.answered}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-emerald-700 tabular-nums">
+                        {a.accuracy}%
+                      </td>
+                      <td
+                        dir="ltr"
+                        className="py-3 px-3 text-right font-mono text-xs text-slate-600 tabular-nums"
+                      >
+                        {formatTimerMMSS(a.timeSpentSeconds)}
+                      </td>
+                      <td className="py-3 pr-3 text-xs text-slate-500 whitespace-nowrap">
+                        {formatDate(a.createdAt)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
