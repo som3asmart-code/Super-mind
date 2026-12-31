@@ -63,7 +63,7 @@ export function OwnerProgramsRewardsTab({
   // Certificate form
   const [cUsername, setCUsername] = useState('');
   const [cName, setCName] = useState('');
-  const [cProgram, setCProgram] = useState('منهج MINDORA — Super Mind');
+  const [cProgram, setCProgram] = useState('برنامج Super Mind للحساب الذهني');
   const [cAchievement, setCAchievement] = useState('التفوق والتميز في الحساب الذهني');
   const [cScore, setCScore] = useState('امتياز');
   const [cDate, setCDate] = useState(() => new Date().toISOString().slice(0, 10));

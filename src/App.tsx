@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CurriculumView } from './components/CurriculumView';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LogOut, X } from 'lucide-react';
 import { EvaluationSection } from './components/EvaluationSection';
 import { Footer } from './components/Footer';
-import { GallerySection } from './components/GallerySection';
 import { Header } from './components/Header';
 import { HomeOverview } from './components/HomeOverview';
+import { LoginWelcomeScreen } from './components/LoginWelcomeScreen';
+import { OwnerAuthModal } from './components/OwnerAuthModal';
 import { OwnerDashboard } from './components/OwnerDashboard';
+import { PasskeyManagerPanel } from './components/PasskeyManagerPanel';
 import { ProgramGuide } from './components/ProgramGuide';
 import { RewardsView } from './components/RewardsView';
 import { SorobanAbacus } from './components/SorobanAbacus';
@@ -17,7 +19,11 @@ import {
   EVALUATION_STORAGE_KEY,
   EvaluationRecord,
 } from './types/evaluation';
-import { AuthSessionUser, TimedExamConfig } from './types/exams';
+import {
+  AuthSessionUser,
+  AuthStatusResponse,
+  TimedExamConfig,
+} from './types/exams';
 import {
   CertificateRecord,
   DEFAULT_PERMISSIONS,
@@ -27,12 +33,14 @@ import {
 } from './types/platform';
 import {
   DEFAULT_TEACHER_PROFILE,
-  GalleryPhoto,
   STORAGE_KEYS,
   TeacherProfile,
 } from './types/ucmas';
 import { api, setAuthToken } from './utils/api';
 import { readStorage, removeStorage, writeStorage } from './utils/storage';
+
+const DEFAULT_WELCOME_MSG =
+  'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.';
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('home');
@@ -41,10 +49,6 @@ export default function App() {
     ...DEFAULT_TEACHER_PROFILE,
     ...readStorage<Partial<TeacherProfile>>(STORAGE_KEYS.profile, {}),
   }));
-
-  const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhoto[]>(() =>
-    readStorage<GalleryPhoto[]>(STORAGE_KEYS.gallery, [])
-  );
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
     readStorage<boolean>(STORAGE_KEYS.sound, true)
@@ -61,8 +65,12 @@ export default function App() {
 
   // Server-backed session (token kept strictly in React/JS memory) & platform configs
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
+  const [guestDismissed, setGuestDismissed] = useState(false);
+
   const [publicExams, setPublicExams] = useState<TimedExamConfig[]>([]);
   const [requireStudentLogin, setRequireStudentLogin] = useState(false);
+  const [welcomeMessage, setWelcomeMessage] = useState(DEFAULT_WELCOME_MSG);
 
   const [permissions, setPermissions] = useState<VisibilityPermissions>(DEFAULT_PERMISSIONS);
   const [programs, setPrograms] = useState<ProgramTrack[]>([]);
@@ -71,6 +79,23 @@ export default function App() {
   const [serverStudentPoints, setServerStudentPoints] = useState(0);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [ownerAuthOpen, setOwnerAuthOpen] = useState(false);
+  const [studentAccountOpen, setStudentAccountOpen] = useState(false);
+
+  // Hidden 5-tap trigger on Miss Fatma's logo for Owner password/fingerprint login
+  const logoTapCountRef = useRef(0);
+  const logoTapTimerRef = useRef<number | null>(null);
+
+  const refreshAuthStatus = useCallback(async () => {
+    try {
+      const status = await api.authStatus();
+      setAuthStatus(status);
+      setRequireStudentLogin(status.requireStudentLogin);
+      if (status.welcomeMessage) setWelcomeMessage(status.welcomeMessage);
+    } catch {
+      // Keep current state on transient error
+    }
+  }, []);
 
   const refreshPublicData = useCallback(async () => {
     try {
@@ -85,14 +110,50 @@ export default function App() {
       setRewards(platformRes.rewards);
       setCertificates(platformRes.certificates);
       setServerStudentPoints(platformRes.studentPoints);
+      if (platformRes.welcomeMessage) setWelcomeMessage(platformRes.welcomeMessage);
     } catch {
       // Keep current state on transient network errors
     }
   }, []);
 
   useEffect(() => {
+    void refreshAuthStatus();
     void refreshPublicData();
-  }, [refreshPublicData, sessionUser]);
+  }, [refreshAuthStatus, refreshPublicData, sessionUser]);
+
+  useEffect(() => {
+    return () => {
+      if (logoTapTimerRef.current !== null) {
+        window.clearTimeout(logoTapTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleLogoTap = useCallback(() => {
+    if (sessionUser?.role === 'owner') {
+      setActiveView('owner');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    logoTapCountRef.current += 1;
+    if (logoTapTimerRef.current !== null) {
+      window.clearTimeout(logoTapTimerRef.current);
+    }
+
+    if (logoTapCountRef.current >= 5) {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+      void refreshAuthStatus();
+      setOwnerAuthOpen(true);
+      return;
+    }
+
+    logoTapTimerRef.current = window.setTimeout(() => {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+    }, 3500);
+  }, [sessionUser, refreshAuthStatus]);
 
   // Redirect back to home if the Owner hides the currently open view
   useEffect(() => {
@@ -112,7 +173,7 @@ export default function App() {
     }
   }, [activeView, permissions]);
 
-  // Calculate displayed points (server points for signed-in students, local history sum for guests)
+  // Calculate displayed points
   const localPoints = useMemo(
     () => evalRecords.reduce((sum, r) => sum + Math.max(0, r.score) * 10, 0),
     [evalRecords]
@@ -153,7 +214,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    document.title = 'Super Mind by Fatma Eldeep | منهج MINDORA';
+    document.title = 'Super Mind by Fatma Eldeep';
   }, [profile.name]);
 
   const handleSaveProfile = (next: TeacherProfile): boolean => {
@@ -177,175 +238,240 @@ export default function App() {
     });
   };
 
-  const handleAddPhoto = (photo: GalleryPhoto): boolean => {
-    const next = [photo, ...galleryPhotos];
-    const saved = writeStorage(STORAGE_KEYS.gallery, next);
-    if (saved) {
-      setGalleryPhotos(next);
-    }
-    return saved;
-  };
-
-  const handleRemovePhoto = (id: string) => {
-    const next = galleryPhotos.filter((p) => p.id !== id);
-    setGalleryPhotos(next);
-    writeStorage(STORAGE_KEYS.gallery, next);
-  };
-
   const handleLogout = () => {
     setAuthToken(null);
     setSessionUser(null);
+    setStudentAccountOpen(false);
+    setGuestDismissed(false);
+    setActiveView('home');
   };
 
-  return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <Header
-        brandName="Super Mind"
-        activeView={activeView}
-        permissions={permissions}
-        onNavigate={handleNavigate}
-      />
+  const handleLoginSuccess = (user: AuthSessionUser) => {
+    setSessionUser(user);
+    setGuestDismissed(true);
+    if (user.age) handleChangeAge(user.age);
+    if (user.role === 'owner') {
+      setActiveView('owner');
+    } else {
+      setActiveView('home');
+    }
+  };
 
-      <main className="flex-1">
-        {activeView === 'home' && (
-          <>
-            <HomeOverview
-              profile={profile}
-              selectedAge={selectedAge}
-              totalTestsCompleted={evalRecords.length}
-              studentPoints={studentPoints}
-              permissions={permissions}
-              programs={programs}
-              onNavigate={handleNavigate}
-            />
-            {permissions.showGallery && (
-              <GallerySection
-                photos={galleryPhotos}
-                onAddPhoto={handleAddPhoto}
-                onRemovePhoto={handleRemovePhoto}
+  const showLoginGate = !sessionUser && (requireStudentLogin || !guestDismissed);
+
+  return (
+    <>
+      {showLoginGate ? (
+        <LoginWelcomeScreen
+          welcomeMessage={welcomeMessage}
+          teacherName={profile.name}
+          requireStudentLogin={requireStudentLogin}
+          onLogoTap={handleLogoTap}
+          onLoginSuccess={handleLoginSuccess}
+          onContinueAsGuest={() => setGuestDismissed(true)}
+        />
+      ) : (
+        <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+          <Header
+            brandName="Super Mind"
+            activeView={activeView}
+            permissions={permissions}
+            sessionUser={sessionUser}
+            onLogoTap={handleLogoTap}
+            onOpenLogin={() => setGuestDismissed(false)}
+            onOpenStudentAccount={() => setStudentAccountOpen(true)}
+            onNavigate={handleNavigate}
+          />
+
+          <main className="flex-1">
+            {activeView === 'home' && (
+              <HomeOverview
+                profile={profile}
+                selectedAge={selectedAge}
+                totalTestsCompleted={evalRecords.length}
+                studentPoints={studentPoints}
+                permissions={permissions}
+                programs={programs}
+                onNavigate={handleNavigate}
               />
             )}
-          </>
-        )}
 
-        {activeView === 'explain' && permissions.showExplain && (
-          <div className="animate-stage-pop">
-            <CurriculumView
-              selectedAge={selectedAge}
-              soundEnabled={soundEnabled}
-              onRecordEvaluation={handleAddRecord}
-              onNavigate={handleNavigate}
-            />
-            <ProgramGuide onNavigate={handleNavigate} />
-          </div>
-        )}
+            {activeView === 'explain' && permissions.showExplain && (
+              <div className="animate-stage-pop">
+                <ProgramGuide onNavigate={handleNavigate} />
+              </div>
+            )}
 
-        {activeView === 'tests' && (
-          <div className="animate-stage-pop">
-            {permissions.showTests && (
-              <section className="mx-auto max-w-6xl px-3 pt-8 sm:px-6 sm:pt-12">
-                <div className="mx-auto mb-6 max-w-2xl text-center">
-                  <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                    الاختبارات المحددة بوقت
-                  </h1>
-                </div>
-                <TimedExamRunner
-                  exams={publicExams}
-                  requireStudentLogin={requireStudentLogin}
-                  sessionUser={sessionUser}
+            {activeView === 'tests' && (
+              <div className="animate-stage-pop">
+                {permissions.showTests && (
+                  <section className="mx-auto max-w-6xl px-3 pt-8 sm:px-6 sm:pt-12">
+                    <div className="mx-auto mb-6 max-w-2xl text-center">
+                      <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                        الاختبارات المحددة بوقت
+                      </h1>
+                    </div>
+                    <TimedExamRunner
+                      exams={publicExams}
+                      requireStudentLogin={requireStudentLogin}
+                      sessionUser={sessionUser}
+                      selectedAge={selectedAge}
+                      soundEnabled={soundEnabled}
+                      onLoginSuccess={handleLoginSuccess}
+                      onLogout={handleLogout}
+                      onRecordEvaluation={(rec) => {
+                        handleAddRecord(rec);
+                        void refreshPublicData();
+                      }}
+                    />
+                  </section>
+                )}
+
+                {permissions.showFlashAnzan && (
+                  <SpeedTests
+                    soundEnabled={soundEnabled}
+                    selectedAge={selectedAge}
+                    onChangeAge={handleChangeAge}
+                    onRecordResult={handleAddRecord}
+                  />
+                )}
+
+                {permissions.showSoroban && (
+                  <SorobanAbacus
+                    soundEnabled={soundEnabled}
+                    onToggleSound={handleToggleSound}
+                    selectedAge={selectedAge}
+                    onChallengeSolved={(target) =>
+                      handleAddRecord({
+                        kind: 'soroban',
+                        age: selectedAge,
+                        score: 1,
+                        total: 1,
+                        accuracy: 100,
+                        detail: `تمثيل الرقم ${target.toLocaleString('en-US')}`,
+                      })
+                    }
+                  />
+                )}
+              </div>
+            )}
+
+            {activeView === 'evaluate' && permissions.showEvaluate && (
+              <div className="animate-stage-pop">
+                <EvaluationSection
+                  profile={profile}
                   selectedAge={selectedAge}
+                  onChangeAge={handleChangeAge}
+                  records={evalRecords}
                   soundEnabled={soundEnabled}
-                  onLoginSuccess={(user) => {
-                    setSessionUser(user);
-                    if (user.age) handleChangeAge(user.age);
+                  onAddRecord={handleAddRecord}
+                  onClearRecords={handleClearRecords}
+                  onNavigate={handleNavigate}
+                />
+              </div>
+            )}
+
+            {activeView === 'rewards' && permissions.showRewards && (
+              <div className="animate-stage-pop">
+                <RewardsView
+                  programs={programs}
+                  rewards={rewards}
+                  certificates={certificates}
+                  studentPoints={studentPoints}
+                  sessionUser={sessionUser}
+                  teacherName={profile.name || 'Miss Fatma Eldeep'}
+                />
+              </div>
+            )}
+
+            {activeView === 'owner' && (
+              <div className="animate-stage-pop">
+                <OwnerDashboard
+                  sessionUser={sessionUser}
+                  onSessionChange={(next) => {
+                    setSessionUser(next);
+                    if (!next) {
+                      setGuestDismissed(false);
+                      setActiveView('home');
+                    }
                   }}
-                  onLogout={handleLogout}
-                  onRecordEvaluation={(rec) => {
-                    handleAddRecord(rec);
+                  onPublicDataChanged={() => {
+                    void refreshAuthStatus();
                     void refreshPublicData();
                   }}
+                  onOpenTeacherModal={() => setIsModalOpen(true)}
                 />
-              </section>
+              </div>
             )}
+          </main>
 
-            {permissions.showFlashAnzan && (
-              <SpeedTests
-                soundEnabled={soundEnabled}
-                selectedAge={selectedAge}
-                onChangeAge={handleChangeAge}
-                onRecordResult={handleAddRecord}
-              />
-            )}
+          <Footer academyName="Super Mind by Fatma Eldeep" />
 
-            {permissions.showSoroban && (
-              <SorobanAbacus
-                soundEnabled={soundEnabled}
-                onToggleSound={handleToggleSound}
-                selectedAge={selectedAge}
-                onChallengeSolved={(target) =>
-                  handleAddRecord({
-                    kind: 'soroban',
-                    age: selectedAge,
-                    score: 1,
-                    total: 1,
-                    accuracy: 100,
-                    detail: `تمثيل الرقم ${target.toLocaleString('en-US')}`,
-                  })
-                }
-              />
-            )}
-          </div>
-        )}
+          <TeacherModal
+            isOpen={isModalOpen}
+            profile={profile}
+            onClose={() => setIsModalOpen(false)}
+            onSave={handleSaveProfile}
+            onReset={handleResetProfile}
+          />
+        </div>
+      )}
 
-        {activeView === 'evaluate' && permissions.showEvaluate && (
-          <div className="animate-stage-pop">
-            <EvaluationSection
-              profile={profile}
-              selectedAge={selectedAge}
-              onChangeAge={handleChangeAge}
-              records={evalRecords}
-              soundEnabled={soundEnabled}
-              onAddRecord={handleAddRecord}
-              onClearRecords={handleClearRecords}
-              onNavigate={handleNavigate}
-            />
-          </div>
-        )}
-
-        {activeView === 'rewards' && permissions.showRewards && (
-          <div className="animate-stage-pop">
-            <RewardsView
-              programs={programs}
-              rewards={rewards}
-              certificates={certificates}
-              studentPoints={studentPoints}
-              sessionUser={sessionUser}
-              teacherName="Fatma Eldeep"
-            />
-          </div>
-        )}
-
-        {activeView === 'owner' && (
-          <div className="animate-stage-pop">
-            <OwnerDashboard
-              sessionUser={sessionUser}
-              onSessionChange={setSessionUser}
-              onPublicDataChanged={() => void refreshPublicData()}
-              onOpenTeacherModal={() => setIsModalOpen(true)}
-            />
-          </div>
-        )}
-      </main>
-
-      <Footer academyName="Super Mind by Fatma Eldeep · منهج MINDORA" />
-
-      <TeacherModal
-        isOpen={isModalOpen}
-        profile={profile}
-        onClose={() => setIsModalOpen(false)}
-        onSave={handleSaveProfile}
-        onReset={handleResetProfile}
+      {/* Hidden Owner Login Modal triggered by tapping Miss Fatma's logo 5 times */}
+      <OwnerAuthModal
+        isOpen={ownerAuthOpen}
+        authStatus={authStatus}
+        onClose={() => setOwnerAuthOpen(false)}
+        onSuccess={handleLoginSuccess}
+        onStatusRefresh={() => void refreshAuthStatus()}
       />
-    </div>
+
+      {/* Student Account & Fingerprint Modal */}
+      {studentAccountOpen && sessionUser?.role === 'student' && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setStudentAccountOpen(false);
+          }}
+        >
+          <div className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-slate-50 p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  حسابي: {sessionUser.displayName}
+                </h2>
+                <p className="font-mono text-xs text-slate-500" dir="ltr">
+                  @{sessionUser.username}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStudentAccountOpen(false)}
+                aria-label="إغلاق"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <PasskeyManagerPanel
+              title="بصمة الدخول السريع"
+              subtitle="فعّل بصمة جهازك لتسجيل الدخول لاحقاً بدون كتابة كلمة المرور."
+            />
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              تسجيل الخروج
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

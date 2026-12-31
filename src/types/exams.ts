@@ -55,6 +55,13 @@ export interface StudentUserPublic {
   age: number;
   active: boolean;
   permissions?: Partial<VisibilityPermissions>;
+  passkeyCount?: number;
+  createdAt: number;
+}
+
+export interface PasskeyCredentialMeta {
+  id: string;
+  label: string;
   createdAt: number;
 }
 
@@ -88,4 +95,6 @@ export interface AuthStatusResponse {
   ownerConfigured: boolean;
   ownerEnvManaged: boolean;
   requireStudentLogin: boolean;
+  ownerHasPasskey: boolean;
+  welcomeMessage: string;
 }

@@ -164,6 +164,7 @@ export function SpeedTests({
   const [flashOps, setFlashOps] = useState<FlashOps>(agePreset.flash.ops);
   const [flashCount, setFlashCount] = useState<number>(agePreset.flash.count);
   const [flashSpeed, setFlashSpeed] = useState<number>(agePreset.flash.speedMs);
+  const [flashGap, setFlashGap] = useState<number>(160);
   const [useCustomFlashCap, setUseCustomFlashCap] = useState<boolean>(
     agePreset.flash.maxSingleValue < 9
   );
@@ -181,7 +182,8 @@ export function SpeedTests({
     readStorage<number>(STORAGE_KEYS.flashBest, 0)
   );
 
-  // 60s Quiz state
+  // Speed Quiz state
+  const [quizDuration, setQuizDuration] = useState<number>(60);
   const [quizRunning, setQuizRunning] = useState(false);
   const [quizFinished, setQuizFinished] = useState(false);
   const [quizTimeLeft, setQuizTimeLeft] = useState(60);
@@ -239,9 +241,9 @@ export function SpeedTests({
     setQuizRunning(false);
     setQuizFinished(false);
     setQuizCurrent(null);
-    setQuizTimeLeft(60);
+    setQuizTimeLeft(quizDuration);
     setQuizFeedback('none');
-  }, [selectedAge, clearFlashTimer, clearQuizTimer]);
+  }, [selectedAge, quizDuration, clearFlashTimer, clearQuizTimer]);
 
   useEffect(() => {
     return () => {
@@ -258,10 +260,8 @@ export function SpeedTests({
     setFlashStep(0);
   };
 
-  const startFlash = () => {
+  const runFlashSequence = (sequence: number[], total: number) => {
     clearFlashTimer();
-    const cap = useCustomFlashCap ? agePreset.flash.maxSingleValue : undefined;
-    const { sequence, total } = generateFlashSequence(flashDigits, flashOps, flashCount, cap);
     setFlashSequence(sequence);
     setFlashAnswer(total);
     setFlashInput('');
@@ -295,10 +295,21 @@ export function SpeedTests({
         playTone(val >= 0 ? 590 : 410, soundEnabled, 0.06, 'triangle', 0.08);
         idx += 1;
         flashTimeoutRef.current = window.setTimeout(showNext, flashSpeed);
-      }, 130);
+      }, flashGap);
     };
 
-    flashTimeoutRef.current = window.setTimeout(showNext, 750);
+    flashTimeoutRef.current = window.setTimeout(showNext, 650);
+  };
+
+  const startFlash = () => {
+    const cap = useCustomFlashCap ? agePreset.flash.maxSingleValue : undefined;
+    const { sequence, total } = generateFlashSequence(flashDigits, flashOps, flashCount, cap);
+    runFlashSequence(sequence, total);
+  };
+
+  const replayFlash = () => {
+    if (flashSequence.length === 0) return;
+    runFlashSequence(flashSequence, flashAnswer);
   };
 
   const submitFlashAnswer = () => {
@@ -336,11 +347,12 @@ export function SpeedTests({
   const startQuiz = () => {
     clearQuizTimer();
     const ageAtStart = selectedAgeRef.current;
+    const dur = quizDuration;
     quizScoreRef.current = 0;
     quizAttemptsRef.current = 0;
     setQuizScore(0);
     setQuizAttempts(0);
-    setQuizTimeLeft(60);
+    setQuizTimeLeft(dur);
     setQuizFinished(false);
     setQuizRunning(true);
     setQuizFeedback('none');
@@ -364,7 +376,7 @@ export function SpeedTests({
               score: finalScore,
               total: finalAttempts,
               accuracy,
-              detail: `تحدي 60 ثانية · ${getAgePreset(ageAtStart).quiz.label}`,
+              detail: `تحدي ${dur} ثانية · ${getAgePreset(ageAtStart).quiz.label}`,
             });
           }
           setQuizBestByAge((prevMap) => {
@@ -389,7 +401,7 @@ export function SpeedTests({
     setQuizRunning(false);
     setQuizFinished(false);
     setQuizCurrent(null);
-    setQuizTimeLeft(60);
+    setQuizTimeLeft(quizDuration);
   };
 
   const submitQuizAnswer = () => {
@@ -544,7 +556,7 @@ export function SpeedTests({
             }`}
           >
             <Timer className="h-4 w-4" aria-hidden="true" />
-            تحدي الدقيقة (60 ثانية)
+            تحدي السرعة ({quizDuration} ثانية)
           </button>
         </div>
       </div>
@@ -552,7 +564,7 @@ export function SpeedTests({
       {/* Flash Anzan Card */}
       {mode === 'flash' && (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-8">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
             <div>
               <label
                 htmlFor="flash-digits"
@@ -600,60 +612,124 @@ export function SpeedTests({
               </select>
             </div>
 
-            <div>
+            <div className="col-span-2 lg:col-span-1">
               <label
                 htmlFor="flash-count"
-                className="mb-1.5 block text-xs font-bold text-slate-600"
+                className="mb-1.5 flex items-center justify-between text-xs font-bold text-slate-600"
               >
-                عدد الأرقام
+                <span>عدد الأرقام في الجولة</span>
+                <span className="font-mono text-blue-900 tabular-nums">{flashCount} أرقام</span>
               </label>
-              <select
-                id="flash-count"
-                value={flashCount}
-                disabled={flashPhase === 'ready' || flashPhase === 'running'}
-                onChange={(e) => setFlashCount(Number(e.target.value))}
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60 sm:px-3 sm:text-sm"
-              >
-                {[3, 4, 5, 6, 7, 8, 10].map((c) => (
-                  <option key={c} value={c}>
-                    {c} أرقام
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={flashPhase === 'ready' || flashPhase === 'running' || flashCount <= 2}
+                  onClick={() => setFlashCount((c) => Math.max(2, c - 1))}
+                  className="min-h-11 w-11 cursor-pointer rounded-xl border border-slate-300 bg-slate-50 font-mono text-lg font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  −
+                </button>
+                <input
+                  id="flash-count"
+                  type="number"
+                  min={2}
+                  max={25}
+                  disabled={flashPhase === 'ready' || flashPhase === 'running'}
+                  value={flashCount}
+                  onChange={(e) =>
+                    setFlashCount(Math.max(2, Math.min(25, Number(e.target.value) || 2)))
+                  }
+                  dir="ltr"
+                  className="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 text-center font-mono text-sm font-bold text-slate-900 tabular-nums disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  disabled={flashPhase === 'ready' || flashPhase === 'running' || flashCount >= 25}
+                  onClick={() => setFlashCount((c) => Math.min(25, c + 1))}
+                  className="min-h-11 w-11 cursor-pointer rounded-xl border border-slate-300 bg-slate-50 font-mono text-lg font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  +
+                </button>
+              </div>
             </div>
+          </div>
 
-            <div>
-              <label
-                htmlFor="flash-speed"
-                className="mb-1.5 block text-xs font-bold text-slate-600"
-              >
-                سرعة العرض
-              </label>
-              <select
-                id="flash-speed"
-                value={flashSpeed}
-                disabled={flashPhase === 'ready' || flashPhase === 'running'}
-                onChange={(e) => setFlashSpeed(Number(e.target.value))}
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60 sm:px-3 sm:text-sm"
-              >
-                {[
-                  { ms: 1800, label: 'هادئ جداً (1.8 ث)' },
-                  { ms: 1650, label: 'هادئ (1.65 ث)' },
-                  { ms: 1450, label: 'بطيء (1.45 ث)' },
-                  { ms: 1250, label: 'مريح (1.25 ث)' },
-                  { ms: 1200, label: 'متوسط بطيء (1.2 ث)' },
-                  { ms: 1000, label: 'متوسط (1 ث)' },
-                  { ms: 850, label: 'نشيط (0.85 ث)' },
-                  { ms: 700, label: 'سريع (0.7 ث)' },
-                  { ms: 650, label: 'سريع جداً (0.65 ث)' },
-                  { ms: 600, label: 'خارق (0.6 ث)' },
-                  { ms: 380, label: 'بطولات (0.38 ث)' },
-                ].map((opt) => (
-                  <option key={opt.ms} value={opt.ms}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+          {/* Fine-grained Speed & Gap Timing Panel */}
+          <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
+                  <label htmlFor="flash-speed-slider" className="text-slate-700">
+                    مدة عرض كل رقم (السرعة)
+                  </label>
+                  <span className="font-mono text-sm text-blue-950 tabular-nums" dir="ltr">
+                    {(flashSpeed / 1000).toFixed(2)} s
+                  </span>
+                </div>
+                <input
+                  id="flash-speed-slider"
+                  type="range"
+                  min={200}
+                  max={3000}
+                  step={50}
+                  disabled={flashPhase === 'ready' || flashPhase === 'running'}
+                  value={flashSpeed}
+                  onChange={(e) => setFlashSpeed(Number(e.target.value))}
+                  className="h-2.5 w-full cursor-pointer accent-blue-900 disabled:opacity-60"
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[
+                    { ms: 2000, label: 'هادئ 2ث' },
+                    { ms: 1200, label: 'مريح 1.2ث' },
+                    { ms: 800, label: 'متوسط 0.8ث' },
+                    { ms: 500, label: 'سريع 0.5ث' },
+                    { ms: 250, label: 'بطولات 0.25ث' },
+                  ].map((p) => (
+                    <button
+                      key={p.ms}
+                      type="button"
+                      disabled={flashPhase === 'ready' || flashPhase === 'running'}
+                      onClick={() => setFlashSpeed(p.ms)}
+                      className={`min-h-8 cursor-pointer rounded-lg border px-2.5 text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                        flashSpeed === p.ms
+                          ? 'border-blue-900 bg-blue-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-blue-50'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
+                  <label htmlFor="flash-gap-slider" className="text-slate-700">
+                    الفاصل بين الأرقام المتتالية
+                  </label>
+                  <span className="font-mono text-sm text-amber-800 tabular-nums" dir="ltr">
+                    {(flashGap / 1000).toFixed(2)} s
+                  </span>
+                </div>
+                <input
+                  id="flash-gap-slider"
+                  type="range"
+                  min={80}
+                  max={600}
+                  step={20}
+                  disabled={flashPhase === 'ready' || flashPhase === 'running'}
+                  value={flashGap}
+                  onChange={(e) => setFlashGap(Number(e.target.value))}
+                  className="h-2.5 w-full cursor-pointer accent-amber-500 disabled:opacity-60"
+                />
+                <p className="mt-2.5 text-xs font-bold text-slate-600">
+                  الزمن الكلي للجولة:{' '}
+                  <span className="font-mono text-blue-950 tabular-nums" dir="ltr">
+                    {((flashCount * (flashSpeed + flashGap)) / 1000).toFixed(1)} s
+                  </span>{' '}
+                  · {flashSpeed <= 450 ? 'سرعة فائقة' : flashSpeed <= 850 ? 'سرعة متوسطة' : 'سرعة مريحة للتدريب'}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -668,14 +744,25 @@ export function SpeedTests({
                 إيقاف العرض
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={startFlash}
-                className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl bg-blue-900 px-8 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-800"
-              >
-                <Play className="h-4 w-4" aria-hidden="true" />
-                {flashPhase === 'result' ? 'جولة جديدة' : `ابدأ اختبار عمر ${selectedAge}`}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={startFlash}
+                  className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl bg-blue-900 px-8 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-800"
+                >
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                  {flashPhase === 'result' ? 'جولة جديدة' : `ابدأ اختبار عمر ${selectedAge}`}
+                </button>
+                {flashPhase === 'result' && flashSequence.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={replayFlash}
+                    className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-5 py-2.5 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100"
+                  >
+                    إعادة نفس الأرقام
+                  </button>
+                )}
+              </>
             )}
           </div>
 
@@ -802,6 +889,28 @@ export function SpeedTests({
               <p className="text-sm font-extrabold text-blue-950 sm:text-base">
                 {agePreset.quiz.label}
               </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-500">مدة التحدي:</span>
+                {[30, 60, 90, 120, 180].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    disabled={quizRunning}
+                    onClick={() => {
+                      setQuizDuration(sec);
+                      setQuizTimeLeft(sec);
+                      setQuizFinished(false);
+                    }}
+                    className={`min-h-8 cursor-pointer rounded-lg border px-2.5 text-xs font-bold transition-colors disabled:opacity-50 ${
+                      quizDuration === sec
+                        ? 'border-blue-900 bg-blue-900 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {sec >= 60 && sec % 60 === 0 ? `${sec / 60} د` : `${sec} ث`}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {quizRunning ? (
@@ -820,7 +929,7 @@ export function SpeedTests({
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-amber-500 px-7 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400"
               >
                 <Flag className="h-4 w-4" aria-hidden="true" />
-                {quizFinished ? 'إعادة التحدي' : 'ابدأ تحدي 60 ثانية'}
+                {quizFinished ? 'إعادة التحدي' : `ابدأ تحدي ${quizDuration} ثانية`}
               </button>
             )}
           </div>

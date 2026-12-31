@@ -1,11 +1,26 @@
-import { BookOpen, ClipboardCheck, Gift, Home, ShieldCheck, Zap } from 'lucide-react';
+import {
+  BookOpen,
+  ClipboardCheck,
+  Fingerprint,
+  Gift,
+  Home,
+  LogIn,
+  ShieldCheck,
+  Zap,
+} from 'lucide-react';
+import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
 import { AppView } from '../types/evaluation';
+import { AuthSessionUser } from '../types/exams';
 import { VisibilityPermissions } from '../types/platform';
 
 interface HeaderProps {
   brandName: string;
   activeView: AppView;
   permissions: VisibilityPermissions;
+  sessionUser: AuthSessionUser | null;
+  onLogoTap: () => void;
+  onOpenLogin: () => void;
+  onOpenStudentAccount: () => void;
   onNavigate: (view: AppView) => void;
 }
 
@@ -22,7 +37,16 @@ const ALL_NAV_ITEMS: {
   { id: 'rewards', label: 'الهدايا', icon: Gift, permKey: 'showRewards' },
 ];
 
-export function Header({ brandName, activeView, permissions, onNavigate }: HeaderProps) {
+export function Header({
+  brandName,
+  activeView,
+  permissions,
+  sessionUser,
+  onLogoTap,
+  onOpenLogin,
+  onOpenStudentAccount,
+  onNavigate,
+}: HeaderProps) {
   const navItems = ALL_NAV_ITEMS.filter((item) => {
     if (item.id === 'tests') {
       return permissions.showTests || permissions.showFlashAnzan || permissions.showSoroban;
@@ -44,16 +68,31 @@ export function Header({ brandName, activeView, permissions, onNavigate }: Heade
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6">
-          {/* Zone 1: Single-line brand wordmark */}
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            dir="ltr"
-            className="max-w-[210px] shrink-0 cursor-pointer truncate whitespace-nowrap text-left text-base font-extrabold tracking-tight text-blue-950 transition-colors hover:text-blue-800 sm:max-w-[260px] sm:text-lg"
-          >
-            {brandName}
-          </button>
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-3 sm:gap-6 sm:px-6">
+          {/* Zone 1: Miss Fatma Logo (5 taps -> Owner Login) + Brand Wordmark */}
+          <div className="flex min-w-0 shrink-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onLogoTap}
+              aria-label="شعار Miss Fatma — Super Mind"
+              className="h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border-2 border-amber-400 bg-blue-950 shadow-sm transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+            >
+              <img
+                src={missFatmaLogo}
+                alt="شعار Miss Fatma"
+                className="h-full w-full select-none object-cover"
+                draggable={false}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              dir="ltr"
+              className="max-w-[160px] shrink-0 cursor-pointer truncate whitespace-nowrap text-left text-base font-extrabold tracking-tight text-blue-950 transition-colors hover:text-blue-800 sm:max-w-[220px] sm:text-lg"
+            >
+              {brandName}
+            </button>
+          </div>
 
           {/* Zone 2: Clean single-line view switchers (Desktop) */}
           <nav
@@ -80,22 +119,42 @@ export function Header({ brandName, activeView, permissions, onNavigate }: Heade
             })}
           </nav>
 
-          {/* Zone 3: Owner dashboard entry */}
+          {/* Zone 3: Session action (discreet — no visible Owner button unless Owner signed in) */}
           <div className="flex shrink-0 items-center">
-            <button
-              type="button"
-              onClick={() => onNavigate('owner')}
-              aria-current={activeView === 'owner' ? 'page' : undefined}
-              className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 sm:px-4 sm:text-sm ${
-                activeView === 'owner'
-                  ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                  : 'bg-blue-900 text-white hover:bg-blue-800'
-              }`}
-            >
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">لوحة المالك</span>
-              <span className="sm:hidden">المالك</span>
-            </button>
+            {sessionUser?.role === 'owner' ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('owner')}
+                aria-current={activeView === 'owner' ? 'page' : undefined}
+                className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:px-4 sm:text-sm ${
+                  activeView === 'owner'
+                    ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                    : 'bg-blue-900 text-white hover:bg-blue-800'
+                }`}
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">لوحة المالك</span>
+                <span className="sm:hidden">المالك</span>
+              </button>
+            ) : sessionUser?.role === 'student' ? (
+              <button
+                type="button"
+                onClick={onOpenStudentAccount}
+                className="inline-flex min-h-10 max-w-[150px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-950 transition-colors hover:bg-blue-100 sm:max-w-[190px] sm:text-sm"
+              >
+                <Fingerprint className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                <span className="truncate">{sessionUser.displayName}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-900 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-800 sm:px-4 sm:text-sm"
+              >
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <span>دخول</span>
+              </button>
+            )}
           </div>
         </div>
       </header>

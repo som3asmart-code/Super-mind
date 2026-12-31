@@ -4,6 +4,7 @@ import {
   ExamAttemptRecord,
   ExamDifficulty,
   MathOperation,
+  PasskeyCredentialMeta,
   StudentUserPublic,
   TimedExamConfig,
 } from '../types/exams';
@@ -86,13 +87,15 @@ export const api = {
 
   // Admin
   adminGetSettings: () =>
-    apiRequest<{ requireStudentLogin: boolean; ownerEnvManaged: boolean }>(
-      '/api/admin/settings'
-    ),
-  adminUpdateSettings: (requireStudentLogin: boolean) =>
-    apiRequest<{ requireStudentLogin: boolean }>('/api/admin/settings', {
+    apiRequest<{
+      requireStudentLogin: boolean;
+      welcomeMessage: string;
+      ownerEnvManaged: boolean;
+    }>('/api/admin/settings'),
+  adminUpdateSettings: (payload: { requireStudentLogin?: boolean; welcomeMessage?: string }) =>
+    apiRequest<{ requireStudentLogin: boolean; welcomeMessage: string }>('/api/admin/settings', {
       method: 'PUT',
-      body: JSON.stringify({ requireStudentLogin }),
+      body: JSON.stringify(payload),
     }),
   adminChangeOwnerPassword: (newPassword: string) =>
     apiRequest<{ ok: boolean }>('/api/admin/change-password', {
@@ -252,6 +255,42 @@ export const api = {
     }),
   adminDeleteCertificate: (id: string) =>
     apiRequest<{ ok: boolean }>(`/api/admin/certificates/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  adminClearUserPasskeys: (userId: string) =>
+    apiRequest<{ ok: boolean }>(`/api/admin/users/${encodeURIComponent(userId)}/passkeys`, {
+      method: 'DELETE',
+    }),
+
+  // WebAuthn / Fingerprint Passkeys
+  webauthnStatus: () =>
+    apiRequest<{ credentials: PasskeyCredentialMeta[] }>('/api/auth/webauthn/status'),
+  webauthnRegisterOptions: () =>
+    apiRequest<{ options: unknown; challengeKey: string }>(
+      '/api/auth/webauthn/register/options',
+      { method: 'POST' }
+    ),
+  webauthnRegisterVerify: (payload: {
+    challengeKey: string;
+    response: unknown;
+    label?: string;
+  }) =>
+    apiRequest<{ credential: PasskeyCredentialMeta }>('/api/auth/webauthn/register/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  webauthnLoginOptions: (payload: { role: 'owner' | 'student'; username?: string }) =>
+    apiRequest<{ options: unknown; challengeKey: string }>('/api/auth/webauthn/login/options', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  webauthnLoginVerify: (payload: { challengeKey: string; response: unknown }) =>
+    apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/webauthn/login/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  webauthnDeleteCredential: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/auth/webauthn/credentials/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
 };

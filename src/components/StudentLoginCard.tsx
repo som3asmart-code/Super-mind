@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Lock, LogIn, User } from 'lucide-react';
+import { Fingerprint, Lock, LogIn, User } from 'lucide-react';
 import { AuthSessionUser } from '../types/exams';
 import { api, setAuthToken } from '../utils/api';
+import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
 
 interface StudentLoginCardProps {
   onSuccess: (user: AuthSessionUser) => void;
@@ -27,6 +28,19 @@ export function StudentLoginCard({
       onSuccess(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFingerprint = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const user = await loginWithPasskey('student', username.trim() || undefined);
+      onSuccess(user);
+    } catch (err) {
+      setError(formatPasskeyError(err));
     } finally {
       setLoading(false);
     }
@@ -110,6 +124,16 @@ export function StudentLoginCard({
         >
           <LogIn className="h-4 w-4" aria-hidden="true" />
           {loading ? 'جاري الدخول...' : 'دخول'}
+        </button>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void handleFingerprint()}
+          className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
+        >
+          <Fingerprint className="h-4 w-4 text-amber-700" aria-hidden="true" />
+          الدخول بالبصمة
         </button>
       </div>
     </form>

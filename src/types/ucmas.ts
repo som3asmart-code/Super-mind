@@ -23,13 +23,13 @@ export interface RodState {
 }
 
 export const DEFAULT_TEACHER_PROFILE: TeacherProfile = {
-  name: 'Fatma Eldeep',
-  title: 'Super mind by Fatma Eldeep · منهج MINDORA',
-  city: 'فكّر أسرع.. احسب أذكى',
+  name: 'Miss Fatma Eldeep',
+  title: 'Super Mind by Fatma Eldeep',
+  city: 'فكّر أسرع.. احسب أذكى.',
   exp: '+7',
   students: '+350',
   whatsapp: '201000000000',
-  bio: 'أهلاً بكم أولياء الأمور وطلابي الأبطال في Super mind by Fatma Eldeep! منهج MINDORA المتكامل للحساب الذهني والرياضيات الفيدية عبر 6 مراحل تدريبية متدرجة.',
+  bio: 'أهلاً بكم أولياء الأمور وطلابي الأبطال في Super Mind! معاً نبني مهارات الحساب الذهني، التركيز، والثقة بالنفس بأسلوب ممتع ومنظم.',
   avatar: '',
 };
 
@@ -44,7 +44,7 @@ export const ROD_LABELS_AR = [
 ] as const;
 
 export const STORAGE_KEYS = {
-  profile: 'mindora_teacher_profile_v3',
+  profile: 'supermind_teacher_profile_v4',
   quizBest: 'ucmas_quiz_best_v1',
   flashBest: 'ucmas_flash_streak_v1',
   gallery: 'ucmas_gallery_photos_v1',

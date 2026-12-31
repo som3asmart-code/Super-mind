@@ -3,11 +3,18 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { NextFunction, Request, Response } from 'express';
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from '@simplewebauthn/server';
 import type {
   AuthSessionUser,
   ExamAttemptRecord,
   ExamDifficulty,
   MathOperation,
+  PasskeyCredentialMeta,
   StudentUserPublic,
   TimedExamConfig,
 } from './src/types/exams.ts';
@@ -19,6 +26,28 @@ import {
   type RewardItem,
   type VisibilityPermissions,
 } from './src/types/platform.ts';
+
+type PasskeyTransport = 'ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb';
+const VALID_TRANSPORTS = new Set<string>([
+  'ble',
+  'cable',
+  'hybrid',
+  'internal',
+  'nfc',
+  'smart-card',
+  'usb',
+]);
+
+interface StoredPasskey {
+  id: string; // base64url credential ID
+  publicKeyB64: string; // base64url public key bytes
+  counter: number;
+  transports?: PasskeyTransport[];
+  ownerType: 'owner' | 'student';
+  userId: string; // 'owner' or student user id
+  label: string;
+  createdAt: number;
+}
 
 interface StoredUser {
   id: string;
@@ -34,12 +63,14 @@ interface StoredUser {
 interface StoreData {
   ownerHash: string | null;
   requireStudentLogin: boolean;
+  welcomeMessage: string;
   permissions: VisibilityPermissions;
   programs: ProgramTrack[];
   rewards: RewardItem[];
   certificates: CertificateRecord[];
   exams: TimedExamConfig[];
   users: StoredUser[];
+  passkeys: StoredPasskey[];
   attempts: ExamAttemptRecord[];
 }
 
@@ -169,16 +200,21 @@ function mergePermissions(
   };
 }
 
+const DEFAULT_WELCOME_MESSAGE =
+  'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.';
+
 function createEmptyStore(): StoreData {
   return {
     ownerHash: null,
     requireStudentLogin: false,
+    welcomeMessage: DEFAULT_WELCOME_MESSAGE,
     permissions: { ...DEFAULT_PERMISSIONS },
     programs: DEFAULT_PROGRAMS,
     rewards: DEFAULT_REWARDS,
     certificates: [],
     exams: DEFAULT_EXAMS,
     users: [],
+    passkeys: [],
     attempts: [],
   };
 }
@@ -195,12 +231,17 @@ function loadStore(): StoreData {
     return {
       ownerHash: typeof parsed.ownerHash === 'string' ? parsed.ownerHash : null,
       requireStudentLogin: Boolean(parsed.requireStudentLogin),
+      welcomeMessage:
+        typeof parsed.welcomeMessage === 'string' && parsed.welcomeMessage.trim()
+          ? parsed.welcomeMessage.trim().slice(0, 260)
+          : DEFAULT_WELCOME_MESSAGE,
       permissions: mergePermissions(DEFAULT_PERMISSIONS, parsed.permissions),
       programs: Array.isArray(parsed.programs) ? parsed.programs : DEFAULT_PROGRAMS,
       rewards: Array.isArray(parsed.rewards) ? parsed.rewards : DEFAULT_REWARDS,
       certificates: Array.isArray(parsed.certificates) ? parsed.certificates : [],
       exams: Array.isArray(parsed.exams) ? parsed.exams : DEFAULT_EXAMS,
       users: Array.isArray(parsed.users) ? parsed.users : [],
+      passkeys: Array.isArray(parsed.passkeys) ? parsed.passkeys : [],
       attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
     };
   } catch {
@@ -303,6 +344,9 @@ function verifyToken(token: string): AuthSessionUser | null {
 }
 
 function toPublicUser(u: StoredUser): StudentUserPublic {
+  const passkeyCount = store.passkeys.filter(
+    (p) => p.ownerType === 'student' && p.userId === u.id
+  ).length;
   return {
     id: u.id,
     username: u.username,
@@ -310,8 +354,64 @@ function toPublicUser(u: StoredUser): StudentUserPublic {
     age: u.age,
     active: u.active,
     permissions: u.permissions ? sanitizePermissionsPatch(u.permissions) : undefined,
+    passkeyCount,
     createdAt: u.createdAt,
   };
+}
+
+function toPasskeyMeta(p: StoredPasskey): PasskeyCredentialMeta {
+  return {
+    id: p.id,
+    label: p.label,
+    createdAt: p.createdAt,
+  };
+}
+
+// Single-use WebAuthn challenges (2-minute TTL)
+const CHALLENGE_TTL_MS = 2 * 60 * 1000;
+const webauthnChallenges = new Map<
+  string,
+  {
+    challenge: string;
+    purpose: 'register' | 'auth';
+    ownerType: 'owner' | 'student';
+    userId: string;
+    exp: number;
+  }
+>();
+
+function pruneChallenges(): void {
+  const now = Date.now();
+  for (const [key, entry] of webauthnChallenges.entries()) {
+    if (now > entry.exp) webauthnChallenges.delete(key);
+  }
+}
+
+function getRpInfo(req: Request): { rpID: string; expectedOrigin: string } | null {
+  const forwardedHost = (req.headers['x-forwarded-host'] as string | undefined)
+    ?.split(',')[0]
+    ?.trim();
+  const hostHeader = (forwardedHost || req.headers.host || '').trim();
+  if (!hostHeader) return null;
+  const hostname = hostHeader.split(':')[0].toLowerCase();
+  if (!hostname) return null;
+
+  const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+  if (originHeader) {
+    try {
+      const parsed = new URL(originHeader);
+      const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+      if (parsed.hostname.toLowerCase() !== hostname) return null;
+      if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) return null;
+      return { rpID: hostname, expectedOrigin: parsed.origin };
+    } catch {
+      return null;
+    }
+  }
+  const proto =
+    (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim() ||
+    (hostname === 'localhost' || hostname === '127.0.0.1' ? 'http' : 'https');
+  return { rpID: hostname, expectedOrigin: `${proto}://${hostHeader}` };
 }
 
 function extractBearerUser(req: Request): AuthSessionUser | null {
@@ -391,6 +491,8 @@ app.get('/api/auth/status', (_req, res) => {
     ownerConfigured: isOwnerConfigured(),
     ownerEnvManaged: Boolean(getEnvOwnerPasscode()),
     requireStudentLogin: store.requireStudentLogin,
+    ownerHasPasskey: store.passkeys.some((p) => p.ownerType === 'owner'),
+    welcomeMessage: store.welcomeMessage,
   });
 });
 
@@ -499,6 +601,339 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ token: signToken(user), user });
 });
 
+// ---- WebAuthn / Fingerprint Passkey endpoints ----
+app.get('/api/auth/webauthn/status', (req: AuthenticatedRequest, res) => {
+  if (!req.sessionUser) {
+    res.status(401).json({ error: 'يلزم تسجيل الدخول أولاً.' });
+    return;
+  }
+  const ownerType = req.sessionUser.role;
+  const userId = req.sessionUser.id;
+  const list = store.passkeys
+    .filter((p) => p.ownerType === ownerType && p.userId === userId)
+    .map(toPasskeyMeta);
+  res.json({ credentials: list });
+});
+
+app.post('/api/auth/webauthn/register/options', async (req: AuthenticatedRequest, res) => {
+  if (!req.sessionUser) {
+    res.status(401).json({ error: 'يلزم تسجيل الدخول أولاً.' });
+    return;
+  }
+  const rp = getRpInfo(req);
+  if (!rp) {
+    res.status(400).json({ error: 'نطاق المتصفح غير مدعوم لتفعيل البصمة.' });
+    return;
+  }
+
+  pruneChallenges();
+  const ownerType = req.sessionUser.role;
+  const userId = req.sessionUser.id;
+  const existing = store.passkeys.filter(
+    (p) => p.ownerType === ownerType && p.userId === userId
+  );
+
+  try {
+    const options = await generateRegistrationOptions({
+      rpName: 'Super Mind',
+      rpID: rp.rpID,
+      userID: new Uint8Array(Buffer.from(`${ownerType}:${userId}`, 'utf8')),
+      userName: req.sessionUser.username,
+      userDisplayName: req.sessionUser.displayName,
+      attestationType: 'none',
+      excludeCredentials: existing.map((c) => ({
+        id: c.id,
+        transports: c.transports,
+      })),
+      authenticatorSelection: {
+        authenticatorAttachment: 'platform',
+        residentKey: 'preferred',
+        userVerification: 'preferred',
+      },
+    });
+
+    const challengeKey = crypto.randomBytes(16).toString('hex');
+    webauthnChallenges.set(challengeKey, {
+      challenge: options.challenge,
+      purpose: 'register',
+      ownerType,
+      userId,
+      exp: Date.now() + CHALLENGE_TTL_MS,
+    });
+
+    res.json({ options, challengeKey });
+  } catch {
+    res.status(500).json({ error: 'تعذر تجهيز إعدادات البصمة.' });
+  }
+});
+
+app.post('/api/auth/webauthn/register/verify', async (req: AuthenticatedRequest, res) => {
+  if (!req.sessionUser) {
+    res.status(401).json({ error: 'يلزم تسجيل الدخول أولاً.' });
+    return;
+  }
+  const rp = getRpInfo(req);
+  if (!rp) {
+    res.status(400).json({ error: 'نطاق المتصفح غير مدعوم لتفعيل البصمة.' });
+    return;
+  }
+
+  pruneChallenges();
+  const challengeKey = typeof req.body?.challengeKey === 'string' ? req.body.challengeKey : '';
+  const storedChallenge = webauthnChallenges.get(challengeKey);
+  webauthnChallenges.delete(challengeKey); // single-use
+
+  if (
+    !storedChallenge ||
+    storedChallenge.purpose !== 'register' ||
+    storedChallenge.ownerType !== req.sessionUser.role ||
+    storedChallenge.userId !== req.sessionUser.id ||
+    Date.now() > storedChallenge.exp
+  ) {
+    res.status(400).json({ error: 'انتهت صلاحية طلب البصمة. أعد المحاولة.' });
+    return;
+  }
+
+  const label =
+    typeof req.body?.label === 'string' && req.body.label.trim()
+      ? req.body.label.trim().slice(0, 40)
+      : 'بصمة الجهاز';
+
+  try {
+    const verification = await verifyRegistrationResponse({
+      response: req.body?.response,
+      expectedChallenge: storedChallenge.challenge,
+      expectedOrigin: rp.expectedOrigin,
+      expectedRPID: rp.rpID,
+      requireUserVerification: false,
+    });
+
+    if (!verification.verified || !verification.registrationInfo) {
+      res.status(400).json({ error: 'تعذر التحقق من البصمة.' });
+      return;
+    }
+
+    const { credential } = verification.registrationInfo;
+    if (store.passkeys.some((p) => p.id === credential.id)) {
+      res.status(409).json({ error: 'هذه البصمة مسجلة بالفعل.' });
+      return;
+    }
+
+    const saved: StoredPasskey = {
+      id: credential.id,
+      publicKeyB64: Buffer.from(credential.publicKey).toString('base64url'),
+      counter: credential.counter,
+      transports: Array.isArray(credential.transports)
+        ? credential.transports.filter((t): t is PasskeyTransport => VALID_TRANSPORTS.has(t))
+        : undefined,
+      ownerType: req.sessionUser.role,
+      userId: req.sessionUser.id,
+      label,
+      createdAt: Date.now(),
+    };
+
+    store.passkeys = [saved, ...store.passkeys];
+    saveStore(store);
+    res.status(201).json({ credential: toPasskeyMeta(saved) });
+  } catch {
+    res.status(400).json({ error: 'فشل التحقق من البصمة.' });
+  }
+});
+
+app.post('/api/auth/webauthn/login/options', async (req, res) => {
+  const ip = req.ip || 'local';
+  if (!checkRateLimit(ip)) {
+    res.status(429).json({ error: 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.' });
+    return;
+  }
+  const rp = getRpInfo(req);
+  if (!rp) {
+    res.status(400).json({ error: 'نطاق المتصفح غير مدعوم لتسجيل الدخول بالبصمة.' });
+    return;
+  }
+
+  pruneChallenges();
+  const role = req.body?.role === 'owner' ? 'owner' : 'student';
+  let userId = 'owner';
+  let matchingCreds: StoredPasskey[] = [];
+
+  if (role === 'owner') {
+    if (!isOwnerConfigured()) {
+      res.status(400).json({ error: 'لم يتم إعداد كلمة مرور المالك بعد.' });
+      return;
+    }
+    matchingCreds = store.passkeys.filter((p) => p.ownerType === 'owner');
+    if (matchingCreds.length === 0) {
+      res.status(404).json({ error: 'لم يتم تفعيل البصمة للمالك بعد. ادخل بكلمة المرور أولاً ثم فعّل البصمة.' });
+      return;
+    }
+  } else {
+    const username = normalizeUsername(req.body?.username);
+    if (username) {
+      const found = store.users.find((u) => u.username === username && u.active);
+      if (!found) {
+        recordLoginFailure(ip);
+        res.status(401).json({ error: 'الحساب غير موجود أو غير مفعل.' });
+        return;
+      }
+      userId = found.id;
+      matchingCreds = store.passkeys.filter(
+        (p) => p.ownerType === 'student' && p.userId === found.id
+      );
+    } else {
+      // Allow discoverable/passkey picker across active student credentials
+      const activeIds = new Set(store.users.filter((u) => u.active).map((u) => u.id));
+      userId = '*';
+      matchingCreds = store.passkeys.filter(
+        (p) => p.ownerType === 'student' && activeIds.has(p.userId)
+      );
+    }
+    if (matchingCreds.length === 0) {
+      res.status(404).json({
+        error: 'لم يتم تفعيل البصمة لهذا الحساب بعد. ادخل باسم المستخدم وكلمة المرور ثم فعّل البصمة.',
+      });
+      return;
+    }
+  }
+
+  try {
+    const options = await generateAuthenticationOptions({
+      rpID: rp.rpID,
+      allowCredentials: matchingCreds.map((c) => ({
+        id: c.id,
+        transports: c.transports,
+      })),
+      userVerification: 'preferred',
+    });
+
+    const challengeKey = crypto.randomBytes(16).toString('hex');
+    webauthnChallenges.set(challengeKey, {
+      challenge: options.challenge,
+      purpose: 'auth',
+      ownerType: role,
+      userId,
+      exp: Date.now() + CHALLENGE_TTL_MS,
+    });
+
+    res.json({ options, challengeKey });
+  } catch {
+    res.status(500).json({ error: 'تعذر تجهيز التحقق بالبصمة.' });
+  }
+});
+
+app.post('/api/auth/webauthn/login/verify', async (req, res) => {
+  const ip = req.ip || 'local';
+  if (!checkRateLimit(ip)) {
+    res.status(429).json({ error: 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.' });
+    return;
+  }
+  const rp = getRpInfo(req);
+  if (!rp) {
+    res.status(400).json({ error: 'نطاق المتصفح غير مدعوم لتسجيل الدخول بالبصمة.' });
+    return;
+  }
+
+  pruneChallenges();
+  const challengeKey = typeof req.body?.challengeKey === 'string' ? req.body.challengeKey : '';
+  const storedChallenge = webauthnChallenges.get(challengeKey);
+  webauthnChallenges.delete(challengeKey); // single-use
+
+  if (!storedChallenge || storedChallenge.purpose !== 'auth' || Date.now() > storedChallenge.exp) {
+    recordLoginFailure(ip);
+    res.status(400).json({ error: 'انتهت صلاحية طلب البصمة. أعد المحاولة.' });
+    return;
+  }
+
+  const credId = typeof req.body?.response?.id === 'string' ? req.body.response.id : '';
+  const storedCred = store.passkeys.find(
+    (p) =>
+      p.id === credId &&
+      p.ownerType === storedChallenge.ownerType &&
+      (storedChallenge.userId === '*' || p.userId === storedChallenge.userId)
+  );
+
+  if (!storedCred) {
+    recordLoginFailure(ip);
+    res.status(401).json({ error: 'البصمة غير مسجلة لهذا الحساب.' });
+    return;
+  }
+
+  try {
+    const verification = await verifyAuthenticationResponse({
+      response: req.body?.response,
+      expectedChallenge: storedChallenge.challenge,
+      expectedOrigin: rp.expectedOrigin,
+      expectedRPID: rp.rpID,
+      credential: {
+        id: storedCred.id,
+        publicKey: new Uint8Array(Buffer.from(storedCred.publicKeyB64, 'base64url')),
+        counter: storedCred.counter,
+        transports: storedCred.transports,
+      },
+      requireUserVerification: false,
+    });
+
+    if (!verification.verified) {
+      recordLoginFailure(ip);
+      res.status(401).json({ error: 'تعذر تأكيد البصمة.' });
+      return;
+    }
+
+    storedCred.counter = verification.authenticationInfo.newCounter;
+    saveStore(store);
+    clearLoginFailures(ip);
+
+    if (storedCred.ownerType === 'owner') {
+      const user: AuthSessionUser = {
+        role: 'owner',
+        id: 'owner',
+        username: 'owner',
+        displayName: 'المالك',
+      };
+      res.json({ token: signToken(user), user });
+      return;
+    }
+
+    const found = store.users.find((u) => u.id === storedCred.userId && u.active);
+    if (!found) {
+      res.status(401).json({ error: 'تم تعطيل الحساب أو حذفه.' });
+      return;
+    }
+    const user: AuthSessionUser = {
+      role: 'student',
+      id: found.id,
+      username: found.username,
+      displayName: found.displayName,
+      age: found.age,
+    };
+    res.json({ token: signToken(user), user });
+  } catch {
+    recordLoginFailure(ip);
+    res.status(401).json({ error: 'فشل التحقق من البصمة.' });
+  }
+});
+
+app.delete('/api/auth/webauthn/credentials/:id', (req: AuthenticatedRequest, res) => {
+  if (!req.sessionUser) {
+    res.status(401).json({ error: 'يلزم تسجيل الدخول أولاً.' });
+    return;
+  }
+  const target = store.passkeys.find((p) => p.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'البصمة غير موجودة.' });
+    return;
+  }
+  const isSelf =
+    target.ownerType === req.sessionUser.role && target.userId === req.sessionUser.id;
+  if (!isSelf && req.sessionUser.role !== 'owner') {
+    res.status(403).json({ error: 'غير مصرح بحذف هذه البصمة.' });
+    return;
+  }
+  store.passkeys = store.passkeys.filter((p) => p.id !== target.id);
+  saveStore(store);
+  res.json({ ok: true });
+});
+
 // ---- Public platform & exam endpoints ----
 app.get('/api/platform', (req: AuthenticatedRequest, res) => {
   const user = req.sessionUser;
@@ -531,6 +966,7 @@ app.get('/api/platform', (req: AuthenticatedRequest, res) => {
     rewards: store.rewards.filter((r) => r.active),
     certificates,
     studentPoints,
+    welcomeMessage: store.welcomeMessage,
   });
 });
 
@@ -598,16 +1034,27 @@ app.post('/api/exams/attempts', (req: AuthenticatedRequest, res) => {
 app.get('/api/admin/settings', requireOwner, (_req, res) => {
   res.json({
     requireStudentLogin: store.requireStudentLogin,
+    welcomeMessage: store.welcomeMessage,
     ownerEnvManaged: Boolean(getEnvOwnerPasscode()),
   });
 });
 
 app.put('/api/admin/settings', requireOwner, (req, res) => {
+  let changed = false;
   if (typeof req.body?.requireStudentLogin === 'boolean') {
     store.requireStudentLogin = req.body.requireStudentLogin;
-    saveStore(store);
+    changed = true;
   }
-  res.json({ requireStudentLogin: store.requireStudentLogin });
+  if (typeof req.body?.welcomeMessage === 'string') {
+    const cleaned = req.body.welcomeMessage.trim().slice(0, 260);
+    store.welcomeMessage = cleaned || DEFAULT_WELCOME_MESSAGE;
+    changed = true;
+  }
+  if (changed) saveStore(store);
+  res.json({
+    requireStudentLogin: store.requireStudentLogin,
+    welcomeMessage: store.welcomeMessage,
+  });
 });
 
 app.post('/api/admin/change-password', requireOwner, (req, res) => {
@@ -840,6 +1287,17 @@ app.delete('/api/admin/users/:id', requireOwner, (req, res) => {
     res.status(404).json({ error: 'المستخدم غير موجود.' });
     return;
   }
+  store.passkeys = store.passkeys.filter(
+    (p) => !(p.ownerType === 'student' && p.userId === req.params.id)
+  );
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+app.delete('/api/admin/users/:id/passkeys', requireOwner, (req, res) => {
+  store.passkeys = store.passkeys.filter(
+    (p) => !(p.ownerType === 'student' && p.userId === req.params.id)
+  );
   saveStore(store);
   res.json({ ok: true });
 });
@@ -1049,7 +1507,7 @@ app.post('/api/admin/certificates', requireOwner, (req, res) => {
     id: `cert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
     studentUsername,
     studentName,
-    programTitle: programTitle || 'منهج MINDORA — Super Mind',
+    programTitle: programTitle || 'برنامج Super Mind للحساب الذهني',
     achievement: achievement || 'التفوق والتميز في الحساب الذهني',
     scoreText: scoreText || 'ممتاز',
     issuedDate: issuedDate || new Date().toISOString().slice(0, 10),

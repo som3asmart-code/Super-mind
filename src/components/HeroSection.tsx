@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, ClipboardCheck, MessageCircle, Zap } from 'lucide-react';
+import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
 import { AppView } from '../types/evaluation';
 import { TeacherProfile } from '../types/ucmas';
 
@@ -16,11 +17,6 @@ export function HeroSection({ profile, onNavigate }: HeroSectionProps) {
     : 'https://wa.me/201000000000';
   const trimmedName = profile.name.trim();
   const isLatin = /^[A-Za-z]/.test(trimmedName);
-  const displayMonogram = trimmedName.toLowerCase().includes('fatma eldeep')
-    ? 'FE'
-    : trimmedName.toLowerCase().includes('fatma samir')
-      ? 'FS'
-      : trimmedName.charAt(0).toUpperCase() || 'أ';
 
   return (
     <section id="top" className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 lg:pt-10">
@@ -29,14 +25,11 @@ export function HeroSection({ profile, onNavigate }: HeroSectionProps) {
           {/* Primary editorial column */}
           <div className="flex flex-col justify-center lg:col-span-7">
             <p className="mb-3 text-sm font-semibold text-amber-300" dir="ltr">
-              MINDORA <span aria-hidden="true" className="mx-1.5 text-white/40">·</span> Mental Math &amp; Vedic Mathematics
+              Super Mind <span aria-hidden="true" className="mx-1.5 text-white/40">·</span> Miss Fatma Eldeep
             </p>
             <h1 className="max-w-2xl text-3xl font-extrabold leading-[1.3] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.7rem]">
               فكّر أسرع.. احسب أذكى.
             </h1>
-            <p className="mt-2 text-sm font-bold text-sky-200 sm:text-base" dir="ltr">
-              Super mind by Fatma Eldeep
-            </p>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
               {profile.bio}
             </p>
@@ -78,9 +71,9 @@ export function HeroSection({ profile, onNavigate }: HeroSectionProps) {
             </div>
           </div>
 
-          {/* Teacher profile column */}
+          {/* Teacher profile column with Miss Fatma emblem */}
           <div className="flex flex-col justify-center rounded-2xl border border-white/15 bg-white/[0.07] p-7 text-center backdrop-blur-sm lg:col-span-5">
-            <div className="mx-auto mb-5 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-amber-400 bg-white text-4xl font-extrabold text-blue-950 shadow-md">
+            <div className="mx-auto mb-5 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-amber-400 bg-blue-950 shadow-md">
               {profile.avatar && !imgFailed ? (
                 <img
                   src={profile.avatar}
@@ -90,7 +83,11 @@ export function HeroSection({ profile, onNavigate }: HeroSectionProps) {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <span dir="ltr">{displayMonogram}</span>
+                <img
+                  src={missFatmaLogo}
+                  alt="شعار Miss Fatma — Super Mind"
+                  className="h-full w-full object-cover"
+                />
               )}
             </div>
 

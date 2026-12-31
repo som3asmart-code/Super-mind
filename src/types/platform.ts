@@ -22,13 +22,12 @@ export const PERMISSION_LABELS: {
   key: keyof VisibilityPermissions;
   label: string;
 }[] = [
-  { key: 'showExplain', label: 'قسم الشرح والمنهج (6 مراحل)' },
+  { key: 'showExplain', label: 'قسم شرح برنامج Super Mind' },
   { key: 'showTests', label: 'قسم الاختبارات المحددة بوقت' },
   { key: 'showFlashAnzan', label: 'اختبار الفلاش أنزان' },
   { key: 'showSoroban', label: 'المعداد التفاعلي (السوروبان)' },
   { key: 'showEvaluate', label: 'قسم التقييم وتحديد المستوى' },
   { key: 'showRewards', label: 'البرامج والهدايا وشهادة التقدير' },
-  { key: 'showGallery', label: 'معرض الصور' },
 ];
 
 export interface ProgramTrack {
@@ -69,4 +68,5 @@ export interface PublicPlatformData {
   rewards: RewardItem[];
   certificates: CertificateRecord[];
   studentPoints: number;
+  welcomeMessage: string;
 }

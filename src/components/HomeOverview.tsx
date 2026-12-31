@@ -47,11 +47,11 @@ export function HomeOverview({
     {
       id: 'explain',
       visible: permissions.showExplain,
-      title: 'الشرح والمنهج',
-      subtitle: 'منهج MINDORA · 6 مراحل',
+      title: 'شرح البرنامج',
+      subtitle: 'Super Mind · دليل ولي الأمر والطالب',
       description:
-        'الجمع والطرح، الضرب والقسمة، التربيع والجذور، والتكعيب مع أمثلة محلولة وتدريبات متدرجة.',
-      action: 'افتح المنهج',
+        'تعرّف على فوائد الحساب الذهني، مستويات البرنامج، وطريقة قراءة وتحريك خرزات المعداد بسهولة.',
+      action: 'افتح الشرح والدليل',
       icon: BookOpen,
       iconBg: 'bg-blue-50 text-blue-900',
       accentText: 'text-blue-900',

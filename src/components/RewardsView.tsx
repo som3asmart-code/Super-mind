@@ -52,7 +52,7 @@ export function RewardsView({
   const [customName, setCustomName] = useState<string>(
     sessionUser?.role === 'student' ? sessionUser.displayName : ''
   );
-  const [customProgram, setCustomProgram] = useState<string>('منهج MINDORA — Super Mind');
+  const [customProgram, setCustomProgram] = useState<string>('برنامج Super Mind للحساب الذهني');
   const [customAchievement, setCustomAchievement] = useState<string>(
     'التفوق والتميز في تدريبات واختبارات الحساب الذهني'
   );
@@ -71,7 +71,7 @@ export function RewardsView({
       id: 'preview-custom',
       studentUsername: '',
       studentName: customName.trim() || 'اسم الطالب / الطالبة',
-      programTitle: customProgram.trim() || 'منهج MINDORA — Super Mind',
+      programTitle: customProgram.trim() || 'برنامج Super Mind للحساب الذهني',
       achievement: customAchievement.trim() || 'التفوق والتميز في الحساب الذهني',
       scoreText: customScore.trim() || 'ممتاز',
       issuedDate: todayIso,
@@ -97,7 +97,7 @@ export function RewardsView({
       <div className="mb-8 rounded-3xl bg-gradient-to-l from-blue-950 via-blue-900 to-slate-900 p-6 text-white shadow-sm sm:p-8">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="mb-2 text-xs font-bold text-amber-300">Super Mind · منهج MINDORA</p>
+            <p className="mb-2 text-xs font-bold text-amber-300">Super Mind · Miss Fatma Eldeep</p>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               البرامج والهدايا وشهادة التقدير
             </h1>

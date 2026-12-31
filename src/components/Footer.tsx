@@ -8,7 +8,7 @@ export function Footer({ academyName }: FooterProps) {
       <div className="mx-auto max-w-6xl">
         <p className="text-sm font-semibold text-white">{academyName}</p>
         <p className="mt-1.5 text-xs text-slate-400">
-          © 2026 Super mind by Fatma Eldeep · منهج MINDORA (6 مراحل) · فكّر أسرع.. احسب أذكى.
+          © 2026 Super Mind by Fatma Eldeep · فكّر أسرع.. احسب أذكى.
         </p>
       </div>
     </footer>

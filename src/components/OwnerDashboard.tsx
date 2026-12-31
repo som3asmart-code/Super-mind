@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  Fingerprint,
   Gift,
   KeyRound,
   LogOut,
@@ -38,7 +39,9 @@ import {
 } from '../types/platform';
 import { api, setAuthToken } from '../utils/api';
 import { formatTimerMMSS } from '../utils/examGenerator';
+import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
 import { OwnerProgramsRewardsTab } from './OwnerProgramsRewardsTab';
+import { PasskeyManagerPanel } from './PasskeyManagerPanel';
 
 type OwnerTab = 'exams' | 'users' | 'permissions' | 'rewards' | 'results';
 
@@ -83,6 +86,7 @@ export function OwnerDashboard({
 
   const [activeTab, setActiveTab] = useState<OwnerTab>('exams');
   const [requireStudentLogin, setRequireStudentLogin] = useState(false);
+  const [welcomeMessageInput, setWelcomeMessageInput] = useState('');
   const [ownerEnvManaged, setOwnerEnvManaged] = useState(false);
 
   const [exams, setExams] = useState<TimedExamConfig[]>([]);
@@ -157,6 +161,7 @@ export function OwnerDashboard({
         api.adminGetCertificates(),
       ]);
       setRequireStudentLogin(settingsRes.requireStudentLogin);
+      setWelcomeMessageInput(settingsRes.welcomeMessage);
       setOwnerEnvManaged(settingsRes.ownerEnvManaged);
       setExams(examsRes.exams);
       setUsers(usersRes.users);
@@ -220,12 +225,47 @@ export function OwnerDashboard({
   const handleToggleRequireLogin = async () => {
     const next = !requireStudentLogin;
     try {
-      const res = await api.adminUpdateSettings(next);
+      const res = await api.adminUpdateSettings({ requireStudentLogin: next });
       setRequireStudentLogin(res.requireStudentLogin);
       onPublicDataChanged();
-      showToast('ok', next ? 'تم تفعيل إلزام دخول الطالب.' : 'تم إتاحة الاختبار بدون دخول.');
+      showToast('ok', next ? 'تم تفعيل إلزام دخول الطالب.' : 'تم إتاحة التصفح بدون دخول.');
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'تعذر تحديث الإعداد.');
+    }
+  };
+
+  const handleSaveWelcomeMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await api.adminUpdateSettings({ welcomeMessage: welcomeMessageInput });
+      setWelcomeMessageInput(res.welcomeMessage);
+      onPublicDataChanged();
+      showToast('ok', 'تم حفظ رسالة الترحيب في واجهة الدخول.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر حفظ الرسالة.');
+    }
+  };
+
+  const handleClearStudentPasskeys = async (userId: string) => {
+    try {
+      await api.adminClearUserPasskeys(userId);
+      await loadAdminData();
+      showToast('ok', 'تم إلغاء بصمات هذا الطالب.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'تعذر إلغاء البصمة.');
+    }
+  };
+
+  const handleOwnerFingerprintLogin = async () => {
+    setAuthError('');
+    setAuthSubmitting(true);
+    try {
+      const user = await loginWithPasskey('owner');
+      onSessionChange(user);
+    } catch (err) {
+      setAuthError(formatPasskeyError(err));
+    } finally {
+      setAuthSubmitting(false);
     }
   };
 
@@ -510,6 +550,18 @@ export function OwnerDashboard({
                   ? 'حفظ ودخول المالك'
                   : 'دخول لوحة المالك'}
             </button>
+
+            {!needsSetup && (
+              <button
+                type="button"
+                disabled={authSubmitting}
+                onClick={() => void handleOwnerFingerprintLogin()}
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
+              >
+                <Fingerprint className="h-5 w-5 text-amber-700" aria-hidden="true" />
+                الدخول ببصمة المالك
+              </button>
+            )}
           </div>
         </form>
       </section>
@@ -695,6 +747,36 @@ export function OwnerDashboard({
                 placeholder="مثال: اختبار ضرب وجذور"
                 className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
               />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-500">وقت سريع:</span>
+              {[
+                { label: '30ث', m: 0, s: 30 },
+                { label: '1د', m: 1, s: 0 },
+                { label: '2د', m: 2, s: 0 },
+                { label: '3د', m: 3, s: 0 },
+                { label: '5د', m: 5, s: 0 },
+              ].map((preset) => {
+                const isSelected = examMinutes === preset.m && examSeconds === preset.s;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setExamMinutes(preset.m);
+                      setExamSeconds(preset.s);
+                    }}
+                    className={`min-h-8 cursor-pointer rounded-lg border px-2.5 text-xs font-bold transition-colors ${
+                      isSelected
+                        ? 'border-blue-900 bg-blue-900 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">
@@ -1054,6 +1136,15 @@ export function OwnerDashboard({
                       </span>
                       <span>·</span>
                       <span>{u.age} سنة</span>
+                      {u.passkeyCount && u.passkeyCount > 0 ? (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 text-emerald-700">
+                            <Fingerprint className="h-3.5 w-3.5" aria-hidden="true" />
+                            بصمة مفعلة ({u.passkeyCount})
+                          </span>
+                        </>
+                      ) : null}
                       {u.permissions && Object.keys(u.permissions).length > 0 && (
                         <>
                           <span>·</span>
@@ -1063,7 +1154,17 @@ export function OwnerDashboard({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {u.passkeyCount && u.passkeyCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleClearStudentPasskeys(u.id)}
+                        className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                      >
+                        <Fingerprint className="h-3.5 w-3.5" />
+                        مسح البصمة
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => startEditUser(u)}
@@ -1108,56 +1209,92 @@ export function OwnerDashboard({
         </div>
       )}
 
-      {/* TAB 3: VISIBILITY PERMISSIONS */}
+      {/* TAB 3: VISIBILITY PERMISSIONS, WELCOME MESSAGE & OWNER FINGERPRINT */}
       {activeTab === 'permissions' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5">
-            <h2 className="text-lg font-extrabold text-slate-900">صلاحيات الظهور في صفحات المستخدمين</h2>
-            <p className="mt-1 text-xs text-slate-600">
-              تحكم مباشرة فيما يظهر أو يختفي للطلاب والزوار. كما يمكنك تخصيص صلاحيات حساب طالب
-              بعينه من تبويب «المستخدمون».
-            </p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {PERMISSION_LABELS.map((item) => {
-              const enabled = permissions[item.key];
-              return (
-                <div
-                  key={item.key}
-                  className={`flex items-center justify-between gap-4 rounded-2xl border p-4 transition-colors ${
-                    enabled
-                      ? 'border-emerald-200 bg-emerald-50/40'
-                      : 'border-slate-200 bg-slate-50'
-                  }`}
-                >
-                  <div>
-                    <div className="text-sm font-extrabold text-slate-900">{item.label}</div>
-                    <div
-                      className={`mt-0.5 text-xs font-bold ${
-                        enabled ? 'text-emerald-700' : 'text-rose-600'
-                      }`}
-                    >
-                      {enabled ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين'}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={enabled}
-                    onClick={() => void handleToggleGlobalPermission(item.key)}
-                    className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors ${
-                      enabled ? 'bg-emerald-600' : 'bg-slate-300'
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-5">
+              <h2 className="text-lg font-extrabold text-slate-900">صلاحيات الظهور في صفحات المستخدمين</h2>
+              <p className="mt-1 text-xs text-slate-600">
+                تحكم مباشرة فيما يظهر أو يختفي للطلاب والزوار. كما يمكنك تخصيص صلاحيات حساب طالب
+                بعينه من تبويب «المستخدمون».
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {PERMISSION_LABELS.map((item) => {
+                const enabled = permissions[item.key];
+                return (
+                  <div
+                    key={item.key}
+                    className={`flex items-center justify-between gap-4 rounded-2xl border p-4 transition-colors ${
+                      enabled
+                        ? 'border-emerald-200 bg-emerald-50/40'
+                        : 'border-slate-200 bg-slate-50'
                     }`}
                   >
-                    <span
-                      className={`inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${
-                        enabled ? '-translate-x-6' : 'translate-x-0'
+                    <div>
+                      <div className="text-sm font-extrabold text-slate-900">{item.label}</div>
+                      <div
+                        className={`mt-0.5 text-xs font-bold ${
+                          enabled ? 'text-emerald-700' : 'text-rose-600'
+                        }`}
+                      >
+                        {enabled ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={enabled}
+                      onClick={() => void handleToggleGlobalPermission(item.key)}
+                      className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors ${
+                        enabled ? 'bg-emerald-600' : 'bg-slate-300'
                       }`}
-                    />
-                  </button>
-                </div>
-              );
-            })}
+                    >
+                      <span
+                        className={`inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${
+                          enabled ? '-translate-x-6' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <form
+              onSubmit={handleSaveWelcomeMessage}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <h3 className="text-base font-extrabold text-slate-900">
+                رسالة الترحيب في واجهة تسجيل الدخول
+              </h3>
+              <p className="mt-1 text-xs text-slate-600">
+                تظهر هذه الرسالة أسفل شعار Miss Fatma عند فتح البرنامج.
+              </p>
+              <textarea
+                rows={3}
+                maxLength={260}
+                value={welcomeMessageInput}
+                onChange={(e) => setWelcomeMessageInput(e.target.value)}
+                className="mt-3 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm leading-relaxed"
+              />
+              <button
+                type="submit"
+                className="mt-3 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-blue-900 px-5 text-xs font-bold text-white hover:bg-blue-800"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                حفظ الرسالة
+              </button>
+            </form>
+
+            <PasskeyManagerPanel
+              title="بصمة المالك (Owner Fingerprint)"
+              subtitle="فعّل بصمتك للدخول السريع عند الضغط 5 مرات على شعار Miss Fatma."
+              onChanged={() => void loadStatus()}
+            />
           </div>
         </div>
       )}
