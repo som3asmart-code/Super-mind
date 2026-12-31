@@ -213,7 +213,20 @@
   animation: stagePop 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+@page {
+  size: A4 landscape;
+  margin: 8mm;
+}
+
 @media print {
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
   body * {
     visibility: hidden;
   }
@@ -225,8 +238,11 @@
     position: fixed;
     inset: 0;
     margin: auto;
-    width: 100%;
-    max-width: 960px;
+    width: 280mm !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 192mm !important;
+    max-height: 100% !important;
     box-shadow: none !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

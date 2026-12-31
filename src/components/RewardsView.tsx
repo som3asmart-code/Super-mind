@@ -17,6 +17,7 @@ import {
   RewardIconType,
   RewardItem,
 } from '../types/platform';
+import { LandscapeCertificate } from './LandscapeCertificate';
 
 interface RewardsViewProps {
   programs: ProgramTrack[];
@@ -48,7 +49,9 @@ export function RewardsView({
   sessionUser,
   teacherName,
 }: RewardsViewProps) {
-  const [selectedCertId, setSelectedCertId] = useState<string>('custom');
+  const [selectedCertId, setSelectedCertId] = useState<string>(() =>
+    certificates[0]?.id ? certificates[0].id : 'custom'
+  );
   const [customName, setCustomName] = useState<string>(
     sessionUser?.role === 'student' ? sessionUser.displayName : ''
   );
@@ -260,9 +263,9 @@ export function RewardsView({
               <Award className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-xl font-extrabold text-slate-900">شهادة التقدير الرسمية</h2>
+              <h2 className="text-xl font-extrabold text-slate-900">شهادة التقدير الرسمية (بالعرض)</h2>
               <p className="text-xs text-slate-600">
-                اختر شهادة صادرة من المالك أو اكتب اسم الطالب للطباعة أو الحفظ PDF.
+                تُصدر الشهادة تلقائياً عند تجاوز 50% في الاختبار، وتُطبع وتُحفظ بصيغة PDF بالعرض.
               </p>
             </div>
           </div>
@@ -273,7 +276,7 @@ export function RewardsView({
             className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-blue-900 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-800"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
-            طباعة / حفظ PDF
+            طباعة / حفظ PDF (بالعرض)
           </button>
         </div>
 
@@ -370,66 +373,8 @@ export function RewardsView({
           )}
         </div>
 
-        {/* Printable Diploma Frame */}
-        <div
-          id="printable-certificate"
-          className="relative mx-auto max-w-3xl rounded-2xl border-[6px] border-blue-950 bg-gradient-to-b from-amber-50/60 via-white to-amber-50/50 p-3 shadow-md sm:p-5"
-        >
-          <div className="relative rounded-xl border-2 border-amber-500 px-6 py-8 text-center sm:px-12 sm:py-12">
-            {/* Subtle corner marks */}
-            <div className="pointer-events-none absolute right-3 top-3 h-5 w-5 border-r-2 border-t-2 border-blue-900" />
-            <div className="pointer-events-none absolute left-3 top-3 h-5 w-5 border-l-2 border-t-2 border-blue-900" />
-            <div className="pointer-events-none absolute bottom-3 right-3 h-5 w-5 border-b-2 border-r-2 border-blue-900" />
-            <div className="pointer-events-none absolute bottom-3 left-3 h-5 w-5 border-b-2 border-l-2 border-blue-900" />
-
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border-2 border-amber-500 bg-blue-950 text-amber-300">
-              <Award className="h-7 w-7" aria-hidden="true" />
-            </div>
-
-            <p className="text-sm font-extrabold tracking-wide text-blue-900" dir="ltr">
-              Super Mind · by Fatma Eldeep
-            </p>
-            <p className="mt-1 text-xs font-bold text-amber-700">فكّر أسرع.. احسب أذكى.</p>
-
-            <h3 className="mt-6 text-3xl font-extrabold text-blue-950 sm:text-4xl">
-              شهادة تقدير وتفوق
-            </h3>
-
-            <p className="mt-5 text-sm font-semibold text-slate-600">
-              تتشرف إدارة برنامج Super Mind بمنح هذه الشهادة للطالب / الطالبة
-            </p>
-
-            <p className="mx-auto mt-3 max-w-md border-b-2 border-amber-400 pb-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              {activeCertificate.studentName}
-            </p>
-
-            <p className="mx-auto mt-5 max-w-lg text-sm leading-relaxed text-slate-700 sm:text-base">
-              وذلك تقديراً لـ{' '}
-              <strong className="text-blue-950">{activeCertificate.achievement}</strong> ضمن{' '}
-              <strong className="text-blue-950">{activeCertificate.programTitle}</strong>
-            </p>
-
-            <div className="mt-5 inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-5 py-2 text-sm font-extrabold text-amber-900">
-              <span>التقدير / النتيجة:</span>
-              <span className="text-blue-950">{activeCertificate.scoreText}</span>
-            </div>
-
-            <div className="mt-10 grid grid-cols-2 gap-6 border-t border-slate-200 pt-6 text-xs sm:text-sm">
-              <div className="text-right">
-                <p className="font-bold text-slate-500">تاريخ الإصدار</p>
-                <p className="mt-1 font-mono font-bold text-slate-900 tabular-nums" dir="ltr">
-                  {activeCertificate.issuedDate}
-                </p>
-              </div>
-              <div className="text-left">
-                <p className="font-bold text-slate-500">المدربة وإدارة البرنامج</p>
-                <p className="mt-1 font-extrabold text-blue-950" dir="ltr">
-                  {activeCertificate.issuedBy}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Printable Landscape Diploma Frame */}
+        <LandscapeCertificate certificate={activeCertificate} />
       </div>
     </section>
   );

@@ -9,6 +9,7 @@ import { MessagesView } from './components/MessagesView';
 import { OwnerAuthModal } from './components/OwnerAuthModal';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { PasskeyManagerPanel } from './components/PasskeyManagerPanel';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { ProgramGuide } from './components/ProgramGuide';
 import { RewardsView } from './components/RewardsView';
 import { TeacherModal } from './components/TeacherModal';
@@ -510,6 +511,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <OfflineIndicator />
     </>
   );
 }

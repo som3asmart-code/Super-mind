@@ -1363,42 +1363,156 @@ app.post('/api/exams/attempts', (req: AuthenticatedRequest, res) => {
   }
 
   const examId = typeof req.body?.examId === 'string' ? req.body.examId : '';
-  const exam = store.exams.find((e) => e.id === examId);
-  if (!exam) {
+  const isAdaptive = examId === 'adaptive-10';
+  const exam = isAdaptive ? null : store.exams.find((e) => e.id === examId);
+  if (!isAdaptive && !exam) {
     res.status(404).json({ error: 'الاختبار غير موجود.' });
     return;
   }
 
-  const score = Math.max(0, Math.min(1000, Math.floor(Number(req.body?.score) || 0)));
-  const answered = Math.max(score, Math.min(1000, Math.floor(Number(req.body?.answered) || 0)));
-  const timeSpentSeconds = Math.max(
-    0,
-    Math.min(exam.durationSeconds + 5, Math.floor(Number(req.body?.timeSpentSeconds) || 0))
-  );
-  const accuracy = answered > 0 ? Math.round((score / answered) * 100) : 0;
+  const requestedOps: MathOperation[] = Array.isArray(req.body?.operations)
+    ? req.body.operations.filter((op: unknown): op is MathOperation =>
+        VALID_OPERATIONS.has(op as MathOperation)
+      )
+    : [];
+  const operations: MathOperation[] = isAdaptive
+    ? requestedOps.length > 0
+      ? requestedOps
+      : ['add', 'sub']
+    : exam!.operations;
 
   const fallbackAge = Math.max(4, Math.min(16, Math.floor(Number(req.body?.age) || 8)));
+  const studentAge = user?.role === 'student' && user.age ? user.age : fallbackAge;
+  const maxLevelReached = Math.max(
+    1,
+    Math.min(10, Math.floor(Number(req.body?.maxLevelReached) || Math.min(10, Math.ceil(studentAge / 2))))
+  );
+
+  const score = Math.max(0, Math.min(1000, Math.floor(Number(req.body?.score) || 0)));
+  const answered = Math.max(score, Math.min(1000, Math.floor(Number(req.body?.answered) || 0)));
+  const totalQuestions = isAdaptive
+    ? Math.max(1, Math.min(50, Math.floor(Number(req.body?.totalQuestions) || 10)))
+    : exam!.questionCount;
+  const durationSeconds = isAdaptive ? 300 : exam!.durationSeconds;
+  const timeSpentSeconds = Math.max(
+    0,
+    Math.min(durationSeconds + 30, Math.floor(Number(req.body?.timeSpentSeconds) || 0))
+  );
+  const accuracy = answered > 0 ? Math.round((score / answered) * 100) : 0;
+  const earnsCertificate = accuracy > 50;
+
+  let rating = 'يحتاج تدريب إضافي';
+  let summary = `أداء جيد كبداية لعمر ${studentAge} سنوات، استمر في التدريب لتتجاوز 50% وتحصل على الشهادة.`;
+  if (accuracy >= 90) {
+    rating = 'عبقري متميز';
+    summary = `أداء استثنائي لعمر ${studentAge} سنوات (المستوى التصاعدي ${maxLevelReached}/10).`;
+  } else if (accuracy >= 80) {
+    rating = 'متفوق جداً';
+    summary = `دقة وسرعة عالية جداً لعمر ${studentAge} سنوات (المستوى التصاعدي ${maxLevelReached}/10).`;
+  } else if (accuracy >= 70) {
+    rating = 'ممتاز';
+    summary = `مستوى ممتاز وتقدم رائع لعمر ${studentAge} سنوات (المستوى التصاعدي ${maxLevelReached}/10).`;
+  } else if (accuracy > 50) {
+    rating = 'جيد جداً';
+    summary = `اجتزت الاختبار بنجاح وتستحق شهادة التقدير لعمر ${studentAge} سنوات!`;
+  } else if (accuracy === 50) {
+    rating = 'جيد';
+    summary = `نتيجة متوازنة لعمر ${studentAge} سنوات — خطوة واحدة فوق 50% وتفتح شهادة التقدير!`;
+  }
+
+  const examTitle = isAdaptive
+    ? typeof req.body?.examTitle === 'string' && req.body.examTitle.trim()
+      ? req.body.examTitle.trim().slice(0, 80)
+      : `تقييم 10 أسئلة تصاعدي (عمر ${studentAge})`
+    : exam!.title;
+
   const attempt: ExamAttemptRecord = {
     id: `att-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-    examId: exam.id,
-    examTitle: exam.title,
+    examId: isAdaptive ? 'adaptive-10' : exam!.id,
+    examTitle,
     userId: user?.role === 'student' ? user.id : user?.role === 'owner' ? 'owner' : null,
     username: user ? user.username : 'guest',
     displayName: user ? user.displayName : 'زائر',
-    age: user?.age ?? fallbackAge,
+    age: studentAge,
     score,
     answered,
-    totalQuestions: exam.questionCount,
+    totalQuestions,
     accuracy,
-    durationSeconds: exam.durationSeconds,
+    durationSeconds,
     timeSpentSeconds,
-    operations: exam.operations,
+    operations,
     createdAt: Date.now(),
   };
 
   store.attempts = [attempt, ...store.attempts].slice(0, 300);
+
+  const opLabelsMap: Record<MathOperation, string> = {
+    add: 'جمع',
+    sub: 'طرح',
+    mul: 'ضرب',
+    div: 'قسمة',
+    sqrt: 'جذر تربيعي',
+    pow2: 'تربيع',
+    cbrt: 'جذر تكعيبي',
+    pow3: 'تكعيب',
+  };
+  const opsSummary = operations.map((op) => opLabelsMap[op]).join('، ');
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  // Auto-issue landscape certificate whenever score is strictly above 50%
+  let issuedCertificate: CertificateRecord | null = null;
+  if (earnsCertificate && answered > 0) {
+    issuedCertificate = {
+      id: `cert-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      studentUsername: user?.role === 'student' ? user.username : '',
+      studentName: user ? user.displayName : 'طالب Super Mind',
+      programTitle: `${examTitle} (${opsSummary})`,
+      achievement: `التفوق في ${examTitle} بنسبة ${accuracy}% وتقدير «${rating}»`,
+      scoreText: `${score} / ${answered} (${accuracy}%) · ${rating}`,
+      issuedDate: todayIso,
+      issuedBy: store.siteConfig.teacherName || 'Miss Fatma Eldeep',
+      createdAt: Date.now(),
+    };
+    if (user?.role === 'student') {
+      store.certificates = [issuedCertificate, ...store.certificates].slice(0, 200);
+    }
+  }
+
+  // Automatically notify the Manager/Owner inside the student's saved chat thread
+  let sentToOwner = false;
+  if (user?.role === 'student') {
+    const autoText =
+      `نتيجة اختبار تلقائية — ${examTitle}\n` +
+      `الطالب: ${user.displayName} (عمر ${studentAge} سنوات)\n` +
+      `العمليات: ${opsSummary}\n` +
+      `الدرجة: ${score} / ${answered} (${accuracy}%)\n` +
+      `التقييم: ${rating} · أعلى مستوى تصاعدي: ${maxLevelReached}/10\n` +
+      (issuedCertificate
+        ? 'تم إصدار شهادة تقدير بالعرض باسم الطالب وحفظها تلقائياً.'
+        : 'التدريب المستمر يرفع النتيجة فوق 50% لإصدار الشهادة تلقائياً.');
+
+    const autoMsg: ChatMessage = {
+      id: `msg-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      studentId: user.id,
+      studentName: user.displayName,
+      senderRole: 'student',
+      senderName: user.displayName,
+      text: autoText,
+      readByOwner: false,
+      readByStudent: true,
+      createdAt: Date.now(),
+    };
+    store.messages = [...store.messages, autoMsg].slice(-2000);
+    sentToOwner = true;
+  }
+
   saveStore(store);
-  res.status(201).json({ attempt });
+  res.status(201).json({
+    attempt,
+    certificate: issuedCertificate,
+    evaluation: { accuracy, rating, summary, earnsCertificate },
+    sentToOwner,
+  });
 });
 
 // ---- Owner Admin endpoints ----

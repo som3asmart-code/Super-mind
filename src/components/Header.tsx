@@ -20,6 +20,7 @@ import {
   HeroTheme,
   VisibilityPermissions,
 } from '../types/platform';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   brandName: string;
@@ -173,8 +174,9 @@ export function Header({
             })}
           </nav>
 
-          {/* Zone 3: Session action */}
-          <div className="flex shrink-0 items-center">
+          {/* Zone 3: Install + Session action */}
+          <div className="flex shrink-0 items-center gap-2">
+            <PWAInstallButton variant="header" />
             {sessionUser?.role === 'owner' ? (
               <button
                 type="button"

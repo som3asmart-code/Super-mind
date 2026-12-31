@@ -79,12 +79,26 @@ export const api = {
     apiRequest<{ requireStudentLogin: boolean; exams: TimedExamConfig[] }>('/api/exams'),
   submitAttempt: (payload: {
     examId: string;
+    examTitle?: string;
+    operations?: MathOperation[];
+    totalQuestions?: number;
+    maxLevelReached?: number;
     score: number;
     answered: number;
     timeSpentSeconds: number;
     age: number;
   }) =>
-    apiRequest<{ attempt: ExamAttemptRecord }>('/api/exams/attempts', {
+    apiRequest<{
+      attempt: ExamAttemptRecord;
+      certificate: CertificateRecord | null;
+      evaluation: {
+        accuracy: number;
+        rating: string;
+        summary: string;
+        earnsCertificate: boolean;
+      };
+      sentToOwner: boolean;
+    }>('/api/exams/attempts', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
