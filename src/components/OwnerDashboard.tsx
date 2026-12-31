@@ -51,6 +51,7 @@ type OwnerTab = 'interface' | 'exams' | 'users' | 'permissions' | 'rewards' | 'r
 
 interface OwnerDashboardProps {
   sessionUser: AuthSessionUser | null;
+  externalSiteConfig?: SiteConfig;
   onSessionChange: (user: AuthSessionUser | null) => void;
   onPublicDataChanged: () => void;
   onOpenTeacherModal: () => void;
@@ -77,6 +78,7 @@ function formatDate(ts: number): string {
 
 export function OwnerDashboard({
   sessionUser,
+  externalSiteConfig,
   onSessionChange,
   onPublicDataChanged,
   onOpenTeacherModal,
@@ -195,6 +197,12 @@ export function OwnerDashboard({
       void loadAdminData();
     }
   }, [isOwner, loadAdminData]);
+
+  useEffect(() => {
+    if (externalSiteConfig) {
+      setSiteConfig(externalSiteConfig);
+    }
+  }, [externalSiteConfig]);
 
   const showToast = (type: 'ok' | 'err', text: string) => {
     setFeedback({ type, text });

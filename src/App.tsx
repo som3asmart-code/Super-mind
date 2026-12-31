@@ -25,16 +25,15 @@ import {
   TimedExamConfig,
 } from './types/exams';
 import {
+  DEFAULT_SITE_CONFIG,
   CertificateRecord,
   DEFAULT_PERMISSIONS,
-  DEFAULT_SITE_CONFIG,
   ProgramTrack,
   RewardItem,
   SiteConfig,
   VisibilityPermissions,
 } from './types/platform';
 import {
-  DEFAULT_TEACHER_PROFILE,
   STORAGE_KEYS,
   TeacherProfile,
 } from './types/ucmas';
@@ -46,11 +45,6 @@ const DEFAULT_WELCOME_MSG =
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('home');
-
-  const [profile, setProfile] = useState<TeacherProfile>(() => ({
-    ...DEFAULT_TEACHER_PROFILE,
-    ...readStorage<Partial<TeacherProfile>>(STORAGE_KEYS.profile, {}),
-  }));
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
     readStorage<boolean>(STORAGE_KEYS.sound, true)
@@ -217,21 +211,54 @@ export default function App() {
     removeStorage(EVALUATION_STORAGE_KEY);
   };
 
+  const teacherProfile: TeacherProfile = useMemo(
+    () => ({
+      name: siteConfig.teacherName,
+      title: siteConfig.teacherTitle,
+      city: siteConfig.teacherCity,
+      exp: siteConfig.teacherExp,
+      students: siteConfig.teacherStudents,
+      whatsapp: siteConfig.teacherWhatsapp,
+      bio: siteConfig.heroSubtitle,
+      avatar: siteConfig.teacherAvatar,
+    }),
+    [siteConfig]
+  );
+
   useEffect(() => {
     document.title = `${siteConfig.brandName} · ${siteConfig.teacherName}`;
   }, [siteConfig.brandName, siteConfig.teacherName]);
 
-  const handleSaveProfile = (next: TeacherProfile): boolean => {
-    const saved = writeStorage(STORAGE_KEYS.profile, next);
-    if (saved) {
-      setProfile(next);
-    }
-    return saved;
+  const handleSaveProfile = async (next: TeacherProfile): Promise<void> => {
+    const res = await api.adminUpdateSiteConfig({
+      teacherName: next.name,
+      teacherTitle: next.title,
+      teacherCity: next.city,
+      teacherExp: next.exp,
+      teacherStudents: next.students,
+      teacherWhatsapp: next.whatsapp,
+      heroSubtitle: next.bio,
+      teacherAvatar: next.avatar,
+    });
+    setSiteConfig(res.siteConfig);
+    void refreshAuthStatus();
+    void refreshPublicData();
   };
 
-  const handleResetProfile = () => {
-    removeStorage(STORAGE_KEYS.profile);
-    setProfile(DEFAULT_TEACHER_PROFILE);
+  const handleResetProfile = async (): Promise<void> => {
+    const res = await api.adminUpdateSiteConfig({
+      teacherName: DEFAULT_SITE_CONFIG.teacherName,
+      teacherTitle: DEFAULT_SITE_CONFIG.teacherTitle,
+      teacherCity: DEFAULT_SITE_CONFIG.teacherCity,
+      teacherExp: DEFAULT_SITE_CONFIG.teacherExp,
+      teacherStudents: DEFAULT_SITE_CONFIG.teacherStudents,
+      teacherWhatsapp: DEFAULT_SITE_CONFIG.teacherWhatsapp,
+      heroSubtitle: DEFAULT_SITE_CONFIG.heroSubtitle,
+      teacherAvatar: DEFAULT_SITE_CONFIG.teacherAvatar,
+    });
+    setSiteConfig(res.siteConfig);
+    void refreshAuthStatus();
+    void refreshPublicData();
   };
 
   const handleToggleSound = () => {
@@ -368,7 +395,7 @@ export default function App() {
             {activeView === 'evaluate' && permissions.showEvaluate && (
               <div className="animate-stage-pop">
                 <EvaluationSection
-                  profile={profile}
+                  profile={teacherProfile}
                   selectedAge={selectedAge}
                   onChangeAge={handleChangeAge}
                   records={evalRecords}
@@ -388,7 +415,7 @@ export default function App() {
                   certificates={certificates}
                   studentPoints={studentPoints}
                   sessionUser={sessionUser}
-                  teacherName={profile.name || 'Miss Fatma Eldeep'}
+                  teacherName={teacherProfile.name || 'Miss Fatma Eldeep'}
                 />
               </div>
             )}
@@ -397,6 +424,7 @@ export default function App() {
               <div className="animate-stage-pop">
                 <OwnerDashboard
                   sessionUser={sessionUser}
+                  externalSiteConfig={siteConfig}
                   onSessionChange={(next) => {
                     setSessionUser(next);
                     if (!next) {
@@ -420,7 +448,7 @@ export default function App() {
 
           <TeacherModal
             isOpen={isModalOpen}
-            profile={profile}
+            profile={teacherProfile}
             onClose={() => setIsModalOpen(false)}
             onSave={handleSaveProfile}
             onReset={handleResetProfile}
