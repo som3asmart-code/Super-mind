@@ -16,11 +16,11 @@ export function HeroSection({ profile, onNavigate }: HeroSectionProps) {
     : 'https://wa.me/201000000000';
   const trimmedName = profile.name.trim();
   const isLatin = /^[A-Za-z]/.test(trimmedName);
-  const initial = isLatin ? 'FS' : trimmedName.charAt(0) || 'أ';
-  const displayMonogram =
-    trimmedName.toLowerCase().includes('fatma samir')
+  const displayMonogram = trimmedName.toLowerCase().includes('fatma eldeep')
+    ? 'FE'
+    : trimmedName.toLowerCase().includes('fatma samir')
       ? 'FS'
-      : trimmedName.charAt(0).toUpperCase() || initial;
+      : trimmedName.charAt(0).toUpperCase() || 'أ';
 
   return (
     <section id="top" className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 lg:pt-10">
@@ -28,12 +28,15 @@ export function HeroSection({ profile, onNavigate }: HeroSectionProps) {
         <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Primary editorial column */}
           <div className="flex flex-col justify-center lg:col-span-7">
-            <p className="mb-3 text-sm font-semibold text-amber-300">
-              برنامج سوبر مايند <span aria-hidden="true" className="mx-1.5 text-white/40">|</span> Super Mind <span aria-hidden="true" className="mx-1.5 text-white/40">·</span> الحساب الذهني والسوروبان
+            <p className="mb-3 text-sm font-semibold text-amber-300" dir="ltr">
+              MINDORA <span aria-hidden="true" className="mx-1.5 text-white/40">·</span> Mental Math &amp; Vedic Mathematics
             </p>
-            <h1 className="max-w-2xl text-3xl font-extrabold leading-[1.32] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.6rem]">
-              نبني عقل طفلك بالتركيز والسرعة والثقة في الحساب الذهني
+            <h1 className="max-w-2xl text-3xl font-extrabold leading-[1.3] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.7rem]">
+              فكّر أسرع.. احسب أذكى.
             </h1>
+            <p className="mt-2 text-sm font-bold text-sky-200 sm:text-base" dir="ltr">
+              Super mind by Fatma Eldeep
+            </p>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
               {profile.bio}
             </p>

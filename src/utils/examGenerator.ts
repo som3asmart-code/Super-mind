@@ -82,6 +82,28 @@ export function generateTimedQuestion(
     return { text: `√${root * root}`, answer: root, operation: op };
   }
 
+  if (op === 'cbrt') {
+    const [minRoot, maxRoot] =
+      difficulty === 'easy'
+        ? [2, 6]
+        : difficulty === 'medium'
+          ? [2, 10]
+          : [4, 15];
+    const root = randomInt(minRoot, maxRoot);
+    return { text: `∛${root * root * root}`, answer: root, operation: op };
+  }
+
+  if (op === 'pow3') {
+    const [minBase, maxBase] =
+      difficulty === 'easy'
+        ? [2, 5]
+        : difficulty === 'medium'
+          ? [2, 9]
+          : [4, 12];
+    const base = randomInt(minBase, maxBase);
+    return { text: `${base}³`, answer: base * base * base, operation: op };
+  }
+
   // pow2
   const [minBase, maxBase] =
     difficulty === 'easy'

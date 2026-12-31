@@ -124,7 +124,7 @@ export function TeacherModal({
               type="text"
               value={form.title}
               onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-              placeholder="مدربة معتمدة للحساب الذهني وبرنامج سوبر مايند (Super Mind)"
+              placeholder="مدربة معتمدة للحساب الذهني وبرنامج Super Mind"
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
             />
           </div>

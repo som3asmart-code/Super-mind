@@ -31,7 +31,7 @@ export function ProgramGuide({ onNavigate }: ProgramGuideProps) {
       <div className="mx-auto mb-10 max-w-2xl text-center">
         <p className="mb-2 text-sm font-bold text-blue-800">لولي الأمر والطالب</p>
         <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
-          ما هو برنامج سوبر مايند (Super Mind) والحساب الذهني؟
+          ما هو برنامج Super Mind والحساب الذهني؟
         </h2>
         <p className="mt-3 text-base leading-relaxed text-slate-600">
           برنامج علمي يعتمد على المعداد الياباني (السوروبان) لتحفيز الذاكرة التصويرية، ثم الانتقال
@@ -77,7 +77,7 @@ export function ProgramGuide({ onNavigate }: ProgramGuideProps) {
                 <Brain className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="text-xl font-extrabold text-slate-900">
-                لماذا يختار ولي الأمر سوبر مايند (Super Mind) لطفله؟
+                لماذا يختار ولي الأمر Super Mind لطفله؟
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">
                 الهدف ليس مجرد السرعة في الجمع والطرح، بل بناء قدرات عقلية شاملة تنعكس على كل المواد

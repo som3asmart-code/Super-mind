@@ -139,30 +139,26 @@ export function SorobanAbacus({
   };
 
   return (
-    <section id="abacus" className="mx-auto max-w-6xl px-2.5 py-12 sm:px-6 sm:py-16">
-      <div className="mx-auto mb-8 max-w-2xl px-1.5 text-center sm:mb-10">
-        <p className="mb-2 text-sm font-bold text-amber-700">تطبيق عملي مباشر</p>
+    <section id="abacus" className="mx-auto max-w-6xl px-2.5 py-10 sm:px-6 sm:py-14">
+      <div className="mx-auto mb-7 max-w-2xl px-1.5 text-center sm:mb-9">
+        <p className="mb-1.5 text-sm font-bold text-amber-700">تطبيق عملي مباشر</p>
         <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
           المعداد التفاعلي (السوروبان)
         </h2>
-        <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
-          اضغط على الخرزات لتحريكها نحو العارضة الوسطى وشاهد الرقم يتكوّن لحظياً — مصمم ليناسب شاشة
-          الهاتف كاملة بدون تمرير جانبي.
-        </p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-3xl sm:p-8">
-        {/* Top readout & control bar */}
-        <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-3xl sm:p-7">
+        {/* Top readout & controls */}
+        <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-start sm:gap-4">
             <div>
               <span className="mb-1 block text-xs font-bold text-slate-500">
-                القيمة الحالية على المعداد
+                القيمة الحالية
               </span>
               <div
                 dir="ltr"
                 aria-live="polite"
-                className="min-w-[150px] rounded-xl bg-slate-950 px-4 py-2 text-center font-mono text-2xl font-bold tracking-wider text-amber-300 tabular-nums sm:min-w-[190px] sm:rounded-2xl sm:px-6 sm:py-2.5 sm:text-4xl"
+                className="min-w-[140px] rounded-xl bg-slate-950 px-4 py-2 text-center font-mono text-2xl font-bold tracking-wider text-amber-300 tabular-nums sm:min-w-[180px] sm:rounded-2xl sm:px-6 sm:py-2.5 sm:text-3xl"
               >
                 {total.toLocaleString('en-US')}
               </div>
@@ -190,8 +186,8 @@ export function SorobanAbacus({
                   </span>
                 </div>
                 {isChallengeSolved && (
-                  <p className="mt-1 text-[11px] font-semibold text-emerald-800 sm:text-xs">
-                    أحسنت! إجابة صحيحة (المحلولة: {solvedCount})
+                  <p className="mt-0.5 text-[11px] font-semibold text-emerald-800 sm:text-xs">
+                    أحسنت! (المحلولة: {solvedCount})
                   </p>
                 )}
               </div>
@@ -213,11 +209,11 @@ export function SorobanAbacus({
               className="min-h-10 cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 sm:px-3 sm:text-sm"
             >
               <option value="age">
-                مناسب لعمر {selectedAge} ({`1–${agePreset.sorobanMax.toLocaleString('en-US')}`})
+                عمر {selectedAge} (1–{agePreset.sorobanMax.toLocaleString('en-US')})
               </option>
-              <option value="easy">نطاق 1 – 99</option>
-              <option value="medium">نطاق 1 – 999</option>
-              <option value="hard">نطاق 1 – 9,999</option>
+              <option value="easy">1 – 99</option>
+              <option value="medium">1 – 999</option>
+              <option value="hard">1 – 9,999</option>
             </select>
 
             <button
@@ -259,107 +255,106 @@ export function SorobanAbacus({
           </div>
         </div>
 
-        {/* Fluid Soroban frame: fits completely on mobile phones with ZERO horizontal scroll */}
-        <div className="mt-5 sm:mt-7">
-          <div className="mx-auto w-full max-w-[780px]">
-            <div
-              dir="ltr"
-              className="soroban-frame-surface w-full rounded-xl border-[5px] border-[#361805] px-1.5 select-none sm:rounded-2xl sm:border-[10px] sm:px-4"
-            >
-              <div className="grid grid-cols-7 gap-[3px] sm:gap-2">
-                {rods.map((rod, rodIdx) => {
-                  const placeLabel = ROD_LABELS_AR[rodIdx];
-                  return (
-                    <div key={placeLabel} className="relative flex flex-col items-center">
-                      {/* Rod metal shaft */}
-                      <div
-                        aria-hidden="true"
-                        className="soroban-rod-shaft pointer-events-none absolute inset-y-0 left-1/2 z-[1] w-[4px] -translate-x-1/2 sm:w-[6px]"
-                      />
-
-                      {/* Upper deck (Heaven bead = 5) */}
-                      <div className="soroban-paper-deck relative h-[72px] w-full">
-                        <button
-                          type="button"
-                          onClick={() => toggleUpper(rodIdx)}
-                          aria-label={`${placeLabel}: خرزة الخمسة ${rod.upper ? 'مفعلة' : 'غير مفعلة'}`}
-                          aria-pressed={rod.upper}
-                          style={{
-                            top: 6,
-                            transform: `translate(-50%, ${rod.upper ? 38 : 0}px)`,
-                          }}
-                          className={`soroban-bead soroban-bead-hit absolute left-1/2 z-[2] h-[26px] w-[90%] max-w-[60px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-800 ${
-                            rod.upper ? 'soroban-bead-active' : ''
-                          }`}
-                        />
-                      </div>
-
-                      {/* Reckoning bar with unit dots on Millions, Thousands, Units */}
-                      <div className="soroban-bar relative z-[3] flex h-[10px] w-[calc(100%+4px)] items-center justify-center sm:h-[12px] sm:w-[calc(100%+8px)]">
-                        {(rodIdx === 0 || rodIdx === 3 || rodIdx === 6) && (
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-amber-100 shadow-inner sm:h-2 sm:w-2"
-                          />
-                        )}
-                      </div>
-
-                      {/* Lower deck (4 Earth beads = 1 each) */}
-                      <div className="soroban-paper-deck relative h-[162px] w-full">
-                        {[0, 1, 2, 3].map((beadIdx) => {
-                          const isActive = beadIdx < rod.lower;
-                          return (
-                            <button
-                              key={beadIdx}
-                              type="button"
-                              onClick={() => toggleLower(rodIdx, beadIdx)}
-                              aria-label={`${placeLabel}: خرزة سفلية ${beadIdx + 1} ${isActive ? 'مفعلة' : 'غير مفعلة'}`}
-                              aria-pressed={isActive}
-                              style={{
-                                top: 3 + beadIdx * 29,
-                                transform: `translate(-50%, ${isActive ? 0 : 42}px)`,
-                              }}
-                              className={`soroban-bead soroban-bead-hit absolute left-1/2 z-[2] h-[26px] w-[90%] max-w-[60px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-800 ${
-                                isActive ? 'soroban-bead-active' : ''
-                              }`}
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+        {/* Complete self-contained wooden Soroban frame with integrated labels & digits INSIDE */}
+        <div className="mt-5 sm:mt-6">
+          <div
+            dir="ltr"
+            className="soroban-frame-surface mx-auto w-full max-w-[780px] overflow-hidden rounded-2xl border-[6px] border-[#361805] p-1.5 select-none sm:border-[10px] sm:p-2.5"
+          >
+            {/* Integrated Top Header Bar INSIDE the frame showing each rod's Arabic name */}
+            <div className="mb-1 grid grid-cols-7 gap-[3px] rounded-t-lg bg-[#2d1304]/90 px-0.5 py-1.5 text-center sm:mb-1.5 sm:gap-2 sm:py-2">
+              {ROD_LABELS_AR.map((label, idx) => (
+                <div key={label} className="truncate font-bold text-amber-100/95">
+                  <span className="text-[9.5px] sm:hidden">{ROD_SHORT_LABELS_AR[idx]}</span>
+                  <span className="hidden text-xs sm:inline">{label}</span>
+                </div>
+              ))}
             </div>
 
-            {/* Place value readouts below rods */}
-            <div dir="ltr" className="mt-2.5 grid grid-cols-7 gap-[3px] text-center sm:mt-3 sm:gap-2">
+            {/* Interactive Beads Grid strictly clipped inside frame */}
+            <div className="grid grid-cols-7 gap-[3px] overflow-hidden rounded-sm sm:gap-2">
+              {rods.map((rod, rodIdx) => {
+                const placeLabel = ROD_LABELS_AR[rodIdx];
+                return (
+                  <div key={placeLabel} className="relative flex flex-col items-center">
+                    {/* Rod metal shaft */}
+                    <div
+                      aria-hidden="true"
+                      className="soroban-rod-shaft pointer-events-none absolute inset-y-0 left-1/2 z-[1] w-[4px] -translate-x-1/2 sm:w-[6px]"
+                    />
+
+                    {/* Upper deck (Heaven bead = 5) */}
+                    <div className="soroban-paper-deck relative h-[72px] w-full overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => toggleUpper(rodIdx)}
+                        aria-label={`${placeLabel}: خرزة الخمسة ${rod.upper ? 'مفعلة' : 'غير مفعلة'}`}
+                        aria-pressed={rod.upper}
+                        style={{
+                          top: 6,
+                          transform: `translate(-50%, ${rod.upper ? 38 : 0}px)`,
+                        }}
+                        className={`soroban-bead soroban-bead-hit absolute left-1/2 z-[2] h-[26px] w-[88%] max-w-[60px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-800 ${
+                          rod.upper ? 'soroban-bead-active' : ''
+                        }`}
+                      />
+                    </div>
+
+                    {/* Reckoning bar with unit dots on Millions, Thousands, Units */}
+                    <div className="soroban-bar relative z-[3] flex h-[10px] w-full items-center justify-center sm:h-[12px]">
+                      {(rodIdx === 0 || rodIdx === 3 || rodIdx === 6) && (
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 rounded-full bg-amber-100 shadow-inner sm:h-2 sm:w-2"
+                        />
+                      )}
+                    </div>
+
+                    {/* Lower deck (4 Earth beads = 1 each) */}
+                    <div className="soroban-paper-deck relative h-[162px] w-full overflow-hidden">
+                      {[0, 1, 2, 3].map((beadIdx) => {
+                        const isActive = beadIdx < rod.lower;
+                        return (
+                          <button
+                            key={beadIdx}
+                            type="button"
+                            onClick={() => toggleLower(rodIdx, beadIdx)}
+                            aria-label={`${placeLabel}: خرزة سفلية ${beadIdx + 1} ${isActive ? 'مفعلة' : 'غير مفعلة'}`}
+                            aria-pressed={isActive}
+                            style={{
+                              top: 3 + beadIdx * 29,
+                              transform: `translate(-50%, ${isActive ? 0 : 42}px)`,
+                            }}
+                            className={`soroban-bead soroban-bead-hit absolute left-1/2 z-[2] h-[26px] w-[88%] max-w-[60px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-800 ${
+                              isActive ? 'soroban-bead-active' : ''
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Integrated Bottom Digit Rail INSIDE the wooden frame */}
+            <div className="mt-1 grid grid-cols-7 gap-[3px] rounded-b-lg bg-[#2d1304]/95 px-0.5 py-1.5 text-center sm:mt-1.5 sm:gap-2 sm:py-2">
               {rodDigits.map((digit, idx) => (
                 <div
                   key={ROD_LABELS_AR[idx]}
-                  className={`rounded-lg border px-0.5 py-1.5 transition-colors sm:rounded-xl sm:px-1.5 sm:py-2 ${
-                    digit > 0
-                      ? 'border-amber-300 bg-amber-50'
-                      : 'border-slate-200 bg-slate-50'
+                  className={`rounded-md py-0.5 font-mono text-sm font-bold tabular-nums transition-colors sm:text-lg ${
+                    digit > 0 ? 'bg-amber-400 text-slate-950' : 'text-amber-100/75'
                   }`}
                 >
-                  <div className="font-mono text-sm font-bold text-blue-950 tabular-nums sm:text-lg">
-                    {digit}
-                  </div>
-                  <div className="truncate text-[9.5px] font-semibold text-slate-600 sm:hidden">
-                    {ROD_SHORT_LABELS_AR[idx]}
-                  </div>
-                  <div className="hidden truncate text-[11px] font-semibold text-slate-600 sm:block">
-                    {ROD_LABELS_AR[idx]}
-                  </div>
+                  {digit}
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Helpful quick-example triggers for parents & students */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4 text-xs text-slate-600">
+        {/* Helpful quick-example triggers */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3.5 text-xs text-slate-600">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span className="font-bold text-slate-700">أمثلة سريعة:</span>
             {[7, 42, 365, 1250].map((sample) => (

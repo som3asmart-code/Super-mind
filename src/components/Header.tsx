@@ -1,20 +1,46 @@
-import { BookOpen, ClipboardCheck, Home, ShieldCheck, Zap } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Gift, Home, ShieldCheck, Zap } from 'lucide-react';
 import { AppView } from '../types/evaluation';
+import { VisibilityPermissions } from '../types/platform';
 
 interface HeaderProps {
   brandName: string;
   activeView: AppView;
+  permissions: VisibilityPermissions;
   onNavigate: (view: AppView) => void;
 }
 
-const NAV_ITEMS: { id: AppView; label: string; icon: typeof Home }[] = [
+const ALL_NAV_ITEMS: {
+  id: AppView;
+  label: string;
+  icon: typeof Home;
+  permKey?: keyof VisibilityPermissions;
+}[] = [
   { id: 'home', label: 'الرئيسية', icon: Home },
-  { id: 'explain', label: 'الشرح', icon: BookOpen },
-  { id: 'tests', label: 'الاختبارات', icon: Zap },
-  { id: 'evaluate', label: 'التقييم', icon: ClipboardCheck },
+  { id: 'explain', label: 'الشرح', icon: BookOpen, permKey: 'showExplain' },
+  { id: 'tests', label: 'الاختبارات', icon: Zap, permKey: 'showTests' },
+  { id: 'evaluate', label: 'التقييم', icon: ClipboardCheck, permKey: 'showEvaluate' },
+  { id: 'rewards', label: 'الهدايا', icon: Gift, permKey: 'showRewards' },
 ];
 
-export function Header({ brandName, activeView, onNavigate }: HeaderProps) {
+export function Header({ brandName, activeView, permissions, onNavigate }: HeaderProps) {
+  const navItems = ALL_NAV_ITEMS.filter((item) => {
+    if (item.id === 'tests') {
+      return permissions.showTests || permissions.showFlashAnzan || permissions.showSoroban;
+    }
+    return item.permKey ? permissions[item.permKey] : true;
+  });
+
+  const mobileGridClass =
+    navItems.length >= 5
+      ? 'grid-cols-5'
+      : navItems.length === 4
+        ? 'grid-cols-4'
+        : navItems.length === 3
+          ? 'grid-cols-3'
+          : navItems.length === 2
+            ? 'grid-cols-2'
+            : 'grid-cols-1';
+
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
@@ -23,17 +49,18 @@ export function Header({ brandName, activeView, onNavigate }: HeaderProps) {
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="max-w-[230px] shrink-0 cursor-pointer truncate whitespace-nowrap text-right text-base font-extrabold tracking-tight text-blue-950 transition-colors hover:text-blue-800 sm:max-w-[300px] sm:text-lg"
+            dir="ltr"
+            className="max-w-[210px] shrink-0 cursor-pointer truncate whitespace-nowrap text-left text-base font-extrabold tracking-tight text-blue-950 transition-colors hover:text-blue-800 sm:max-w-[260px] sm:text-lg"
           >
             {brandName}
           </button>
 
-          {/* Zone 2: 4 clean single-line view switchers (Desktop) */}
+          {/* Zone 2: Clean single-line view switchers (Desktop) */}
           <nav
             aria-label="أقسام البرنامج"
-            className="hidden items-center gap-2 text-sm font-semibold md:flex"
+            className="hidden items-center gap-1.5 text-sm font-semibold md:flex"
           >
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const isActive = activeView === item.id;
               return (
                 <button
@@ -41,7 +68,7 @@ export function Header({ brandName, activeView, onNavigate }: HeaderProps) {
                   type="button"
                   onClick={() => onNavigate(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-2 transition-colors ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-2 transition-colors ${
                     isActive
                       ? 'bg-blue-50 font-extrabold text-blue-950'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -78,8 +105,8 @@ export function Header({ brandName, activeView, onNavigate }: HeaderProps) {
         aria-label="أقسام البرنامج للهاتف"
         className="border-b border-slate-200 bg-white px-2 py-2 md:hidden"
       >
-        <div className="grid grid-cols-4 gap-1.5">
-          {NAV_ITEMS.map((item) => {
+        <div className={`grid ${mobileGridClass} gap-1`}>
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
             return (

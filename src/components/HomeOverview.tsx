@@ -1,10 +1,13 @@
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   ClipboardCheck,
+  Gift,
   Zap,
 } from 'lucide-react';
 import { AppView } from '../types/evaluation';
+import { ProgramTrack, VisibilityPermissions } from '../types/platform';
 import { TeacherProfile } from '../types/ucmas';
 import { HeroSection } from './HeroSection';
 
@@ -12,6 +15,9 @@ interface HomeOverviewProps {
   profile: TeacherProfile;
   selectedAge: number;
   totalTestsCompleted: number;
+  studentPoints: number;
+  permissions: VisibilityPermissions;
+  programs: ProgramTrack[];
   onNavigate: (view: AppView) => void;
 }
 
@@ -19,10 +25,17 @@ export function HomeOverview({
   profile,
   selectedAge,
   totalTestsCompleted,
+  studentPoints,
+  permissions,
+  programs,
   onNavigate,
 }: HomeOverviewProps) {
-  const sections: {
+  const showTestsEntry =
+    permissions.showTests || permissions.showFlashAnzan || permissions.showSoroban;
+
+  const allSections: {
     id: AppView;
+    visible: boolean;
     title: string;
     subtitle: string;
     description: string;
@@ -33,88 +46,155 @@ export function HomeOverview({
   }[] = [
     {
       id: 'explain',
-      title: 'الشرح والدليل',
-      subtitle: 'قسم مستقل لولي الأمر والطالب',
+      visible: permissions.showExplain,
+      title: 'الشرح والمنهج',
+      subtitle: 'منهج MINDORA · 6 مراحل',
       description:
-        'فوائد برنامج سوبر مايند، خطة المتابعة المنزلية، مستويات البرنامج الأربعة، وطريقة قراءة خرزات المعداد ببساطة.',
-      action: 'افتح قسم الشرح',
+        'الجمع والطرح، الضرب والقسمة، التربيع والجذور، والتكعيب مع أمثلة محلولة وتدريبات متدرجة.',
+      action: 'افتح المنهج',
       icon: BookOpen,
       iconBg: 'bg-blue-50 text-blue-900',
       accentText: 'text-blue-900',
     },
     {
       id: 'tests',
+      visible: showTestsEntry,
       title: 'التدريب والاختبارات',
-      subtitle: `مضبوط حالياً لعمر ${selectedAge} ${selectedAge <= 10 ? 'سنوات' : 'سنة'}`,
+      subtitle: `مناسب لعمر ${selectedAge} ${selectedAge <= 10 ? 'سنوات' : 'سنة'}`,
       description:
-        'معداد سوروبان تفاعلي يناسب الهاتف بدون تمرير، مع اختبار الفلاش أنزان وتحدي الدقيقة المناسبة لأعمار 4 إلى 16 سنة.',
-      action: 'ابدأ التدريب والاختبارات',
+        'معداد السوروبان داخل إطاره بدون تمرير، مع اختبارات الوقت والفلاش أنزان وتحدي الدقيقة.',
+      action: 'ابدأ التدريب',
       icon: Zap,
       iconBg: 'bg-amber-50 text-amber-700',
       accentText: 'text-amber-800',
     },
     {
       id: 'evaluate',
+      visible: permissions.showEvaluate,
       title: 'التقييم والمتابعة',
       subtitle:
         totalTestsCompleted > 0
           ? `${totalTestsCompleted} محاولة مسجّلة`
-          : 'اختبار تحديد مستوى سريع',
+          : 'تحديد مستوى سريع',
       description:
-        'أجرِ اختبار تحديد المستوى في 5 أسئلة، وتابع سجل الدرجات ونسبة الدقة وتوصيات المتابعة، مع إرسال النتيجة بالواتساب.',
-      action: 'افتح التقييم والمتابعة',
+        'اختبار تحديد مستوى في 5 أسئلة، سجل درجات ودقة تلقائي، ومشاركة النتيجة عبر واتساب.',
+      action: 'افتح التقييم',
       icon: ClipboardCheck,
       iconBg: 'bg-emerald-50 text-emerald-700',
       accentText: 'text-emerald-800',
     },
+    {
+      id: 'rewards',
+      visible: permissions.showRewards,
+      title: 'البرامج والهدايا',
+      subtitle: `${studentPoints} نقطة مكتسبة`,
+      description:
+        'تصفح البرامج التدريبية المخصصة، افتح الهدايا بنقاطك، واطبع شهادة التقدير الرسمية.',
+      action: 'افتح الهدايا والشهادة',
+      icon: Gift,
+      iconBg: 'bg-indigo-50 text-indigo-800',
+      accentText: 'text-indigo-800',
+    },
   ];
+  const sections = allSections.filter((sec) => sec.visible);
+
+  const gridColsClass =
+    sections.length >= 4
+      ? 'sm:grid-cols-2 lg:grid-cols-4'
+      : sections.length === 3
+        ? 'md:grid-cols-3'
+        : sections.length === 2
+          ? 'md:grid-cols-2'
+          : 'grid-cols-1';
 
   return (
     <div>
       <HeroSection profile={profile} onNavigate={onNavigate} />
 
-      <section className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6 lg:pb-16">
-        <div className="mb-8 text-center">
-          <p className="mb-1.5 text-sm font-bold text-blue-800">واجهة سهلة لولي الأمر والطالب</p>
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
-            اختر القسم الذي تريد البدء به
-          </h2>
-        </div>
+      {sections.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6 lg:pb-14">
+          <div className="mb-8 text-center">
+            <p className="mb-1.5 text-sm font-bold text-blue-800">واجهة سهلة لولي الأمر والطالب</p>
+            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
+              اختر القسم الذي تريد البدء به
+            </h2>
+          </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
-          {sections.map((sec) => {
-            const Icon = sec.icon;
-            return (
+          <div className={`grid gap-4 sm:gap-5 ${gridColsClass}`}>
+            {sections.map((sec) => {
+              const Icon = sec.icon;
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => onNavigate(sec.id)}
+                  className="group flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-6 text-right shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+                >
+                  <div
+                    className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${sec.iconBg}`}
+                  >
+                    <Icon className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-500">{sec.subtitle}</p>
+                  <h3 className="mt-1 text-lg font-extrabold text-slate-900">{sec.title}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">
+                    {sec.description}
+                  </p>
+                  <span
+                    className={`mt-5 inline-flex items-center gap-2 text-sm font-extrabold ${sec.accentText}`}
+                  >
+                    <span>{sec.action}</span>
+                    <ArrowLeft
+                      className="h-4 w-4 transition-transform duration-150 group-hover:-translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Compact Programs & Certificate highlight on Home */}
+      {permissions.showRewards && programs.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 lg:pb-14">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold text-amber-700">برامج Super Mind</p>
+                <h2 className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">
+                  مسارات التدريب والهدايا وشهادة التقدير
+                </h2>
+              </div>
               <button
-                key={sec.id}
                 type="button"
-                onClick={() => onNavigate(sec.id)}
-                className="group flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-6 text-right shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+                onClick={() => onNavigate('rewards')}
+                className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-blue-900 px-4 text-xs font-bold text-white transition-colors hover:bg-blue-800 sm:text-sm"
               >
-                <div
-                  className={`mb-5 flex h-12 w-12 items-center justify-center rounded-xl ${sec.iconBg}`}
-                >
-                  <Icon className="h-6 w-6" aria-hidden="true" />
-                </div>
-                <p className="text-xs font-bold text-slate-500">{sec.subtitle}</p>
-                <h3 className="mt-1 text-xl font-extrabold text-slate-900">{sec.title}</h3>
-                <p className="mt-2.5 flex-1 text-sm leading-relaxed text-slate-600">
-                  {sec.description}
-                </p>
-                <span
-                  className={`mt-6 inline-flex items-center gap-2 text-sm font-extrabold ${sec.accentText}`}
-                >
-                  <span>{sec.action}</span>
-                  <ArrowLeft
-                    className="h-4 w-4 transition-transform duration-150 group-hover:-translate-x-1"
-                    aria-hidden="true"
-                  />
-                </span>
+                <Award className="h-4 w-4" aria-hidden="true" />
+                <span>عرض الهدايا والشهادة</span>
               </button>
-            );
-          })}
-        </div>
-      </section>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              {programs.slice(0, 3).map((prog) => (
+                <div
+                  key={prog.id}
+                  className="flex flex-col rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4"
+                >
+                  <div className="mb-2 flex items-center justify-between text-xs font-bold">
+                    <span className="text-blue-900">{prog.ageRange}</span>
+                    <span className="text-amber-700">{prog.levelCount}</span>
+                  </div>
+                  <h3 className="text-base font-extrabold text-slate-900">{prog.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{prog.summary}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

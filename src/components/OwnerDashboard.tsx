@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  Eye,
+  Gift,
   KeyRound,
   LogOut,
   Pencil,
@@ -26,10 +28,19 @@ import {
   StudentUserPublic,
   TimedExamConfig,
 } from '../types/exams';
+import {
+  CertificateRecord,
+  DEFAULT_PERMISSIONS,
+  PERMISSION_LABELS,
+  ProgramTrack,
+  RewardItem,
+  VisibilityPermissions,
+} from '../types/platform';
 import { api, setAuthToken } from '../utils/api';
 import { formatTimerMMSS } from '../utils/examGenerator';
+import { OwnerProgramsRewardsTab } from './OwnerProgramsRewardsTab';
 
-type OwnerTab = 'exams' | 'users' | 'results';
+type OwnerTab = 'exams' | 'users' | 'permissions' | 'rewards' | 'results';
 
 interface OwnerDashboardProps {
   sessionUser: AuthSessionUser | null;
@@ -77,6 +88,10 @@ export function OwnerDashboard({
   const [exams, setExams] = useState<TimedExamConfig[]>([]);
   const [users, setUsers] = useState<StudentUserPublic[]>([]);
   const [attempts, setAttempts] = useState<ExamAttemptRecord[]>([]);
+  const [permissions, setPermissions] = useState<VisibilityPermissions>(DEFAULT_PERMISSIONS);
+  const [programs, setPrograms] = useState<ProgramTrack[]>([]);
+  const [rewards, setRewards] = useState<RewardItem[]>([]);
+  const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Exam form state
@@ -97,6 +112,8 @@ export function OwnerDashboard({
   const [uPassword, setUPassword] = useState('');
   const [uAge, setUAge] = useState(8);
   const [uActive, setUActive] = useState(true);
+  const [uUseCustomPerms, setUUseCustomPerms] = useState(false);
+  const [uPerms, setUPerms] = useState<VisibilityPermissions>(DEFAULT_PERMISSIONS);
   const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
 
   // Owner password change
@@ -120,17 +137,34 @@ export function OwnerDashboard({
 
   const loadAdminData = useCallback(async () => {
     try {
-      const [settingsRes, examsRes, usersRes, attemptsRes] = await Promise.all([
+      const [
+        settingsRes,
+        examsRes,
+        usersRes,
+        attemptsRes,
+        permsRes,
+        progsRes,
+        rewsRes,
+        certsRes,
+      ] = await Promise.all([
         api.adminGetSettings(),
         api.adminGetExams(),
         api.adminGetUsers(),
         api.adminGetAttempts(),
+        api.adminGetPermissions(),
+        api.adminGetPrograms(),
+        api.adminGetRewards(),
+        api.adminGetCertificates(),
       ]);
       setRequireStudentLogin(settingsRes.requireStudentLogin);
       setOwnerEnvManaged(settingsRes.ownerEnvManaged);
       setExams(examsRes.exams);
       setUsers(usersRes.users);
       setAttempts(attemptsRes.attempts);
+      setPermissions(permsRes.permissions);
+      setPrograms(progsRes.programs);
+      setRewards(rewsRes.rewards);
+      setCertificates(certsRes.certificates);
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -192,6 +226,21 @@ export function OwnerDashboard({
       showToast('ok', next ? 'تم تفعيل إلزام دخول الطالب.' : 'تم إتاحة الاختبار بدون دخول.');
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'تعذر تحديث الإعداد.');
+    }
+  };
+
+  const handleToggleGlobalPermission = async (key: keyof VisibilityPermissions) => {
+    const nextVal = !permissions[key];
+    const optimistic = { ...permissions, [key]: nextVal };
+    setPermissions(optimistic);
+    try {
+      const res = await api.adminUpdatePermissions({ [key]: nextVal });
+      setPermissions(res.permissions);
+      onPublicDataChanged();
+      showToast('ok', 'تم تحديث صلاحيات الظهور.');
+    } catch (err) {
+      setPermissions(permissions);
+      showToast('err', err instanceof Error ? err.message : 'تعذر تحديث الصلاحيات.');
     }
   };
 
@@ -283,6 +332,8 @@ export function OwnerDashboard({
     setUPassword('');
     setUAge(8);
     setUActive(true);
+    setUUseCustomPerms(false);
+    setUPerms(permissions);
   };
 
   const startEditUser = (u: StudentUserPublic) => {
@@ -292,6 +343,9 @@ export function OwnerDashboard({
     setUPassword('');
     setUAge(u.age);
     setUActive(u.active);
+    const hasCustom = Boolean(u.permissions && Object.keys(u.permissions).length > 0);
+    setUUseCustomPerms(hasCustom);
+    setUPerms({ ...permissions, ...(u.permissions || {}) });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -304,6 +358,7 @@ export function OwnerDashboard({
           username: uUsername,
           age: uAge,
           active: uActive,
+          permissions: uUseCustomPerms ? uPerms : null,
           ...(uPassword.trim() ? { password: uPassword } : {}),
         });
         showToast('ok', 'تم تعديل بيانات المستخدم.');
@@ -314,11 +369,13 @@ export function OwnerDashboard({
           password: uPassword,
           age: uAge,
           active: uActive,
+          ...(uUseCustomPerms ? { permissions: uPerms } : {}),
         });
         showToast('ok', 'تم إضافة المستخدم.');
       }
       resetUserForm();
       await loadAdminData();
+      onPublicDataChanged();
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'تعذر حفظ المستخدم.');
     }
@@ -470,7 +527,7 @@ export function OwnerDashboard({
           <div>
             <h1 className="text-xl font-extrabold text-slate-900">لوحة المالك</h1>
             <p className="text-xs font-semibold text-slate-500">
-              إدارة الاختبارات والوقت · المستخدمون · النتائج
+              الاختبارات · المستخدمون · صلاحيات الظهور · البرامج والهدايا والشهادات
             </p>
           </div>
         </div>
@@ -562,11 +619,13 @@ export function OwnerDashboard({
 
       {/* Tabs */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
+        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
           {(
             [
               { id: 'exams', label: 'الاختبارات والوقت', icon: Clock },
               { id: 'users', label: `المستخدمون (${users.length})`, icon: Users },
+              { id: 'permissions', label: 'صلاحيات الظهور', icon: Eye },
+              { id: 'rewards', label: 'البرامج والهدايا', icon: Gift },
               { id: 'results', label: `النتائج (${attempts.length})`, icon: CheckCircle2 },
             ] as const
           ).map((tab) => {
@@ -577,7 +636,7 @@ export function OwnerDashboard({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-xs font-bold transition-colors sm:text-sm ${
+                className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-bold transition-colors sm:text-sm ${
                   active ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -690,7 +749,7 @@ export function OwnerDashboard({
 
             <div>
               <span className="mb-2 block text-xs font-bold text-slate-700">أنواع الأسئلة</span>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {ALL_OPERATIONS.map((op) => {
                   const selected = examOps.includes(op);
                   return (
@@ -926,6 +985,42 @@ export function OwnerDashboard({
               </label>
             </div>
 
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={uUseCustomPerms}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setUUseCustomPerms(checked);
+                    if (checked) setUPerms({ ...permissions });
+                  }}
+                  className="h-4 w-4 accent-blue-900"
+                />
+                تخصيص صلاحيات ظهور مختلفة لهذا الطالب
+              </label>
+              {uUseCustomPerms && (
+                <div className="mt-3 space-y-2 border-t border-slate-200 pt-2.5">
+                  {PERMISSION_LABELS.map((item) => (
+                    <label
+                      key={item.key}
+                      className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-slate-700"
+                    >
+                      <span>{item.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={uPerms[item.key]}
+                        onChange={(e) =>
+                          setUPerms((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                        }
+                        className="h-4 w-4 accent-blue-900"
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               type="submit"
               className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 text-sm font-bold text-white hover:bg-blue-800"
@@ -959,6 +1054,12 @@ export function OwnerDashboard({
                       </span>
                       <span>·</span>
                       <span>{u.age} سنة</span>
+                      {u.permissions && Object.keys(u.permissions).length > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="text-amber-700">صلاحيات مخصصة</span>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -1007,7 +1108,74 @@ export function OwnerDashboard({
         </div>
       )}
 
-      {/* TAB 3: STUDENT RESULTS */}
+      {/* TAB 3: VISIBILITY PERMISSIONS */}
+      {activeTab === 'permissions' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-5">
+            <h2 className="text-lg font-extrabold text-slate-900">صلاحيات الظهور في صفحات المستخدمين</h2>
+            <p className="mt-1 text-xs text-slate-600">
+              تحكم مباشرة فيما يظهر أو يختفي للطلاب والزوار. كما يمكنك تخصيص صلاحيات حساب طالب
+              بعينه من تبويب «المستخدمون».
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {PERMISSION_LABELS.map((item) => {
+              const enabled = permissions[item.key];
+              return (
+                <div
+                  key={item.key}
+                  className={`flex items-center justify-between gap-4 rounded-2xl border p-4 transition-colors ${
+                    enabled
+                      ? 'border-emerald-200 bg-emerald-50/40'
+                      : 'border-slate-200 bg-slate-50'
+                  }`}
+                >
+                  <div>
+                    <div className="text-sm font-extrabold text-slate-900">{item.label}</div>
+                    <div
+                      className={`mt-0.5 text-xs font-bold ${
+                        enabled ? 'text-emerald-700' : 'text-rose-600'
+                      }`}
+                    >
+                      {enabled ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    onClick={() => void handleToggleGlobalPermission(item.key)}
+                    className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors ${
+                      enabled ? 'bg-emerald-600' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${
+                        enabled ? '-translate-x-6' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: PROGRAMS, REWARDS & CERTIFICATES */}
+      {activeTab === 'rewards' && (
+        <OwnerProgramsRewardsTab
+          programs={programs}
+          rewards={rewards}
+          certificates={certificates}
+          users={users}
+          onReload={loadAdminData}
+          onPublicDataChanged={onPublicDataChanged}
+          showToast={showToast}
+        />
+      )}
+
+      {/* TAB 5: STUDENT RESULTS */}
       {activeTab === 'results' && (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">

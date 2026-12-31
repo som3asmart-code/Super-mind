@@ -7,6 +7,14 @@ import {
   StudentUserPublic,
   TimedExamConfig,
 } from '../types/exams';
+import {
+  CertificateRecord,
+  ProgramTrack,
+  PublicPlatformData,
+  RewardIconType,
+  RewardItem,
+  VisibilityPermissions,
+} from '../types/platform';
 
 let memoryToken: string | null = null;
 
@@ -132,6 +140,7 @@ export const api = {
     password: string;
     age: number;
     active: boolean;
+    permissions?: Partial<VisibilityPermissions>;
   }) =>
     apiRequest<{ user: StudentUserPublic }>('/api/admin/users', {
       method: 'POST',
@@ -145,6 +154,7 @@ export const api = {
       password: string;
       age: number;
       active: boolean;
+      permissions: Partial<VisibilityPermissions> | null;
     }>
   ) =>
     apiRequest<{ user: StudentUserPublic }>(`/api/admin/users/${encodeURIComponent(id)}`, {
@@ -159,4 +169,89 @@ export const api = {
   adminGetAttempts: () => apiRequest<{ attempts: ExamAttemptRecord[] }>('/api/admin/attempts'),
   adminClearAttempts: () =>
     apiRequest<{ ok: boolean }>('/api/admin/attempts', { method: 'DELETE' }),
+
+  // Platform public data
+  getPlatformData: () => apiRequest<PublicPlatformData>('/api/platform'),
+
+  // Admin permissions
+  adminGetPermissions: () =>
+    apiRequest<{ permissions: VisibilityPermissions }>('/api/admin/permissions'),
+  adminUpdatePermissions: (permissions: Partial<VisibilityPermissions>) =>
+    apiRequest<{ permissions: VisibilityPermissions }>('/api/admin/permissions', {
+      method: 'PUT',
+      body: JSON.stringify({ permissions }),
+    }),
+
+  // Admin programs CRUD
+  adminGetPrograms: () => apiRequest<{ programs: ProgramTrack[] }>('/api/admin/programs'),
+  adminCreateProgram: (payload: {
+    title: string;
+    ageRange: string;
+    levelCount: string;
+    summary: string;
+    active: boolean;
+  }) =>
+    apiRequest<{ program: ProgramTrack }>('/api/admin/programs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminUpdateProgram: (
+    id: string,
+    payload: Partial<Omit<ProgramTrack, 'id'>>
+  ) =>
+    apiRequest<{ program: ProgramTrack }>(`/api/admin/programs/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteProgram: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/admin/programs/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  // Admin rewards CRUD
+  adminGetRewards: () => apiRequest<{ rewards: RewardItem[] }>('/api/admin/rewards'),
+  adminCreateReward: (payload: {
+    title: string;
+    requiredPoints: number;
+    iconType: RewardIconType;
+    note: string;
+    active: boolean;
+  }) =>
+    apiRequest<{ reward: RewardItem }>('/api/admin/rewards', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminUpdateReward: (
+    id: string,
+    payload: Partial<Omit<RewardItem, 'id'>>
+  ) =>
+    apiRequest<{ reward: RewardItem }>(`/api/admin/rewards/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteReward: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/admin/rewards/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  // Admin certificates CRUD
+  adminGetCertificates: () =>
+    apiRequest<{ certificates: CertificateRecord[] }>('/api/admin/certificates'),
+  adminCreateCertificate: (payload: {
+    studentUsername: string;
+    studentName: string;
+    programTitle: string;
+    achievement: string;
+    scoreText: string;
+    issuedDate: string;
+    issuedBy: string;
+  }) =>
+    apiRequest<{ certificate: CertificateRecord }>('/api/admin/certificates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteCertificate: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/admin/certificates/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
 };

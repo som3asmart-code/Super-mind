@@ -11,6 +11,14 @@ import type {
   StudentUserPublic,
   TimedExamConfig,
 } from './src/types/exams.ts';
+import {
+  DEFAULT_PERMISSIONS,
+  type CertificateRecord,
+  type ProgramTrack,
+  type RewardIconType,
+  type RewardItem,
+  type VisibilityPermissions,
+} from './src/types/platform.ts';
 
 interface StoredUser {
   id: string;
@@ -19,12 +27,17 @@ interface StoredUser {
   age: number;
   passwordHash: string; // saltHex:scryptHex
   active: boolean;
+  permissions?: Partial<VisibilityPermissions>;
   createdAt: number;
 }
 
 interface StoreData {
   ownerHash: string | null;
   requireStudentLogin: boolean;
+  permissions: VisibilityPermissions;
+  programs: ProgramTrack[];
+  rewards: RewardItem[];
+  certificates: CertificateRecord[];
   exams: TimedExamConfig[];
   users: StoredUser[];
   attempts: ExamAttemptRecord[];
@@ -41,6 +54,8 @@ const VALID_OPERATIONS = new Set<MathOperation>([
   'div',
   'sqrt',
   'pow2',
+  'cbrt',
+  'pow3',
 ]);
 const VALID_DIFFICULTIES = new Set<ExamDifficulty>(['easy', 'medium', 'hard']);
 
@@ -74,10 +89,94 @@ const DEFAULT_EXAMS: TimedExamConfig[] = [
   },
 ];
 
+const VALID_REWARD_ICONS = new Set<RewardIconType>(['trophy', 'medal', 'gift', 'star']);
+const PERMISSION_KEYS = Object.keys(DEFAULT_PERMISSIONS) as (keyof VisibilityPermissions)[];
+
+const DEFAULT_PROGRAMS: ProgramTrack[] = [
+  {
+    id: 'prog-foundation',
+    title: 'برنامج التأسيس',
+    ageRange: '4 – 7 سنوات',
+    levelCount: 'مرحلتان',
+    summary: 'التعرف على السوروبان، تمثيل الأعداد، والجمع والطرح باستخدام مكملات العدد 5.',
+    active: true,
+  },
+  {
+    id: 'prog-advanced',
+    title: 'البرنامج المتقدم',
+    ageRange: '8 – 12 سنة',
+    levelCount: '4 مراحل',
+    summary: 'مكملات العدد 10، المئات والآلاف، الضرب والقسمة السريعة، وبداية الحساب التخيلي.',
+    active: true,
+  },
+  {
+    id: 'prog-champs',
+    title: 'برنامج البطولات (Vedic Math)',
+    ageRange: '11 – 16 سنة',
+    levelCount: '6 مراحل',
+    summary: 'التربيع والجذور التربيعية، التكعيب والجذور التكعيبية، وتدريبات الفلاش أنزان الخارقة.',
+    active: true,
+  },
+];
+
+const DEFAULT_REWARDS: RewardItem[] = [
+  {
+    id: 'rew-star',
+    title: 'نجمة الأسبوع',
+    requiredPoints: 50,
+    iconType: 'star',
+    note: 'تُمنح عند تحقيق 50 نقطة من الاختبارات والتدريب.',
+    active: true,
+  },
+  {
+    id: 'rew-medal',
+    title: 'ميدالية الإتقان',
+    requiredPoints: 150,
+    iconType: 'medal',
+    note: 'مكافأة التفوق والاستمرارية في الحساب الذهني.',
+    active: true,
+  },
+  {
+    id: 'rew-trophy',
+    title: 'كأس وشهادة البطل',
+    requiredPoints: 300,
+    iconType: 'trophy',
+    note: 'أعلى وسام مع شهادة تقدير رسمية باسم الطالب من Super Mind.',
+    active: true,
+  },
+];
+
+function sanitizePermissionsPatch(raw: unknown): Partial<VisibilityPermissions> {
+  if (!raw || typeof raw !== 'object') return {};
+  const input = raw as Record<string, unknown>;
+  const patch: Partial<VisibilityPermissions> = {};
+  for (const key of PERMISSION_KEYS) {
+    if (typeof input[key] === 'boolean') {
+      patch[key] = input[key] as boolean;
+    }
+  }
+  return patch;
+}
+
+function mergePermissions(
+  base: VisibilityPermissions,
+  override?: Partial<VisibilityPermissions>
+): VisibilityPermissions {
+  return {
+    ...DEFAULT_PERMISSIONS,
+    ...base,
+    ...(override ? sanitizePermissionsPatch(override) : {}),
+  };
+}
+
 function createEmptyStore(): StoreData {
   return {
     ownerHash: null,
     requireStudentLogin: false,
+    permissions: { ...DEFAULT_PERMISSIONS },
+    programs: DEFAULT_PROGRAMS,
+    rewards: DEFAULT_REWARDS,
+    certificates: [],
     exams: DEFAULT_EXAMS,
     users: [],
     attempts: [],
@@ -96,6 +195,10 @@ function loadStore(): StoreData {
     return {
       ownerHash: typeof parsed.ownerHash === 'string' ? parsed.ownerHash : null,
       requireStudentLogin: Boolean(parsed.requireStudentLogin),
+      permissions: mergePermissions(DEFAULT_PERMISSIONS, parsed.permissions),
+      programs: Array.isArray(parsed.programs) ? parsed.programs : DEFAULT_PROGRAMS,
+      rewards: Array.isArray(parsed.rewards) ? parsed.rewards : DEFAULT_REWARDS,
+      certificates: Array.isArray(parsed.certificates) ? parsed.certificates : [],
       exams: Array.isArray(parsed.exams) ? parsed.exams : DEFAULT_EXAMS,
       users: Array.isArray(parsed.users) ? parsed.users : [],
       attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
@@ -206,6 +309,7 @@ function toPublicUser(u: StoredUser): StudentUserPublic {
     displayName: u.displayName,
     age: u.age,
     active: u.active,
+    permissions: u.permissions ? sanitizePermissionsPatch(u.permissions) : undefined,
     createdAt: u.createdAt,
   };
 }
@@ -395,7 +499,41 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ token: signToken(user), user });
 });
 
-// ---- Public exam endpoints ----
+// ---- Public platform & exam endpoints ----
+app.get('/api/platform', (req: AuthenticatedRequest, res) => {
+  const user = req.sessionUser;
+  let effectivePermissions = mergePermissions(DEFAULT_PERMISSIONS, store.permissions);
+  let studentPoints = 0;
+  let certificates: CertificateRecord[] = [];
+
+  if (user?.role === 'owner') {
+    certificates = store.certificates;
+  } else if (user?.role === 'student') {
+    const found = store.users.find((u) => u.id === user.id && u.active);
+    if (found) {
+      effectivePermissions = mergePermissions(effectivePermissions, found.permissions);
+      certificates = store.certificates.filter(
+        (c) => c.studentUsername === '' || c.studentUsername === found.username
+      );
+      studentPoints = store.attempts
+        .filter((a) => a.userId === found.id)
+        .reduce((sum, a) => sum + a.score * 10, 0);
+    } else {
+      certificates = store.certificates.filter((c) => c.studentUsername === '');
+    }
+  } else {
+    certificates = store.certificates.filter((c) => c.studentUsername === '');
+  }
+
+  res.json({
+    permissions: effectivePermissions,
+    programs: store.programs.filter((p) => p.active),
+    rewards: store.rewards.filter((r) => r.active),
+    certificates,
+    studentPoints,
+  });
+});
+
 app.get('/api/exams', (_req, res) => {
   res.json({
     requireStudentLogin: store.requireStudentLogin,
@@ -625,6 +763,7 @@ app.post('/api/admin/users', requireOwner, (req, res) => {
     return;
   }
 
+  const rawPermissions = sanitizePermissionsPatch(req.body?.permissions);
   const created: StoredUser = {
     id: `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
     username,
@@ -632,6 +771,7 @@ app.post('/api/admin/users', requireOwner, (req, res) => {
     age,
     passwordHash: hashPassword(password),
     active,
+    permissions: Object.keys(rawPermissions).length > 0 ? rawPermissions : undefined,
     createdAt: Date.now(),
   };
 
@@ -675,6 +815,12 @@ app.put('/api/admin/users/:id', requireOwner, (req, res) => {
   if (typeof req.body?.active === 'boolean') {
     target.active = req.body.active;
   }
+  if (req.body?.permissions === null) {
+    target.permissions = undefined;
+  } else if (req.body?.permissions && typeof req.body.permissions === 'object') {
+    const patch = sanitizePermissionsPatch(req.body.permissions);
+    target.permissions = Object.keys(patch).length > 0 ? patch : undefined;
+  }
   if (typeof req.body?.password === 'string' && req.body.password.length > 0) {
     if (req.body.password.length < 4 || req.body.password.length > 80) {
       res.status(400).json({ error: 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.' });
@@ -705,6 +851,224 @@ app.get('/api/admin/attempts', requireOwner, (_req, res) => {
 
 app.delete('/api/admin/attempts', requireOwner, (_req, res) => {
   store.attempts = [];
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+// Global visibility permissions
+app.get('/api/admin/permissions', requireOwner, (_req, res) => {
+  res.json({ permissions: mergePermissions(DEFAULT_PERMISSIONS, store.permissions) });
+});
+
+app.put('/api/admin/permissions', requireOwner, (req, res) => {
+  const patch = sanitizePermissionsPatch(req.body?.permissions);
+  store.permissions = mergePermissions(store.permissions, patch);
+  saveStore(store);
+  res.json({ permissions: store.permissions });
+});
+
+// Programs CRUD
+app.get('/api/admin/programs', requireOwner, (_req, res) => {
+  res.json({ programs: store.programs });
+});
+
+app.post('/api/admin/programs', requireOwner, (req, res) => {
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 80) : '';
+  const ageRange =
+    typeof req.body?.ageRange === 'string' ? req.body.ageRange.trim().slice(0, 40) : '';
+  const levelCount =
+    typeof req.body?.levelCount === 'string' ? req.body.levelCount.trim().slice(0, 40) : '';
+  const summary =
+    typeof req.body?.summary === 'string' ? req.body.summary.trim().slice(0, 260) : '';
+  const active = req.body?.active !== false;
+
+  if (!title) {
+    res.status(400).json({ error: 'أدخل اسم البرنامج.' });
+    return;
+  }
+
+  const created: ProgramTrack = {
+    id: `prog-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    title,
+    ageRange: ageRange || '4 – 16 سنة',
+    levelCount: levelCount || 'متدرج',
+    summary,
+    active,
+  };
+  store.programs = [created, ...store.programs];
+  saveStore(store);
+  res.status(201).json({ program: created });
+});
+
+app.put('/api/admin/programs/:id', requireOwner, (req, res) => {
+  const target = store.programs.find((p) => p.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'البرنامج غير موجود.' });
+    return;
+  }
+  if (typeof req.body?.title === 'string') {
+    const t = req.body.title.trim().slice(0, 80);
+    if (!t) {
+      res.status(400).json({ error: 'اسم البرنامج مطلوب.' });
+      return;
+    }
+    target.title = t;
+  }
+  if (typeof req.body?.ageRange === 'string') {
+    target.ageRange = req.body.ageRange.trim().slice(0, 40);
+  }
+  if (typeof req.body?.levelCount === 'string') {
+    target.levelCount = req.body.levelCount.trim().slice(0, 40);
+  }
+  if (typeof req.body?.summary === 'string') {
+    target.summary = req.body.summary.trim().slice(0, 260);
+  }
+  if (typeof req.body?.active === 'boolean') {
+    target.active = req.body.active;
+  }
+  saveStore(store);
+  res.json({ program: target });
+});
+
+app.delete('/api/admin/programs/:id', requireOwner, (req, res) => {
+  const before = store.programs.length;
+  store.programs = store.programs.filter((p) => p.id !== req.params.id);
+  if (store.programs.length === before) {
+    res.status(404).json({ error: 'البرنامج غير موجود.' });
+    return;
+  }
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+// Rewards CRUD
+app.get('/api/admin/rewards', requireOwner, (_req, res) => {
+  res.json({ rewards: store.rewards });
+});
+
+app.post('/api/admin/rewards', requireOwner, (req, res) => {
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 80) : '';
+  const requiredPoints = Math.max(
+    0,
+    Math.min(100000, Math.floor(Number(req.body?.requiredPoints) || 0))
+  );
+  const iconType = VALID_REWARD_ICONS.has(req.body?.iconType)
+    ? (req.body.iconType as RewardIconType)
+    : 'gift';
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 200) : '';
+  const active = req.body?.active !== false;
+
+  if (!title) {
+    res.status(400).json({ error: 'أدخل اسم الهدية أو المكافأة.' });
+    return;
+  }
+
+  const created: RewardItem = {
+    id: `rew-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    title,
+    requiredPoints,
+    iconType,
+    note,
+    active,
+  };
+  store.rewards = [created, ...store.rewards];
+  saveStore(store);
+  res.status(201).json({ reward: created });
+});
+
+app.put('/api/admin/rewards/:id', requireOwner, (req, res) => {
+  const target = store.rewards.find((r) => r.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'الهدية غير موجودة.' });
+    return;
+  }
+  if (typeof req.body?.title === 'string') {
+    const t = req.body.title.trim().slice(0, 80);
+    if (!t) {
+      res.status(400).json({ error: 'اسم الهدية مطلوب.' });
+      return;
+    }
+    target.title = t;
+  }
+  if (req.body?.requiredPoints !== undefined) {
+    target.requiredPoints = Math.max(
+      0,
+      Math.min(100000, Math.floor(Number(req.body.requiredPoints) || 0))
+    );
+  }
+  if (req.body?.iconType && VALID_REWARD_ICONS.has(req.body.iconType)) {
+    target.iconType = req.body.iconType as RewardIconType;
+  }
+  if (typeof req.body?.note === 'string') {
+    target.note = req.body.note.trim().slice(0, 200);
+  }
+  if (typeof req.body?.active === 'boolean') {
+    target.active = req.body.active;
+  }
+  saveStore(store);
+  res.json({ reward: target });
+});
+
+app.delete('/api/admin/rewards/:id', requireOwner, (req, res) => {
+  const before = store.rewards.length;
+  store.rewards = store.rewards.filter((r) => r.id !== req.params.id);
+  if (store.rewards.length === before) {
+    res.status(404).json({ error: 'الهدية غير موجودة.' });
+    return;
+  }
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+// Certificates CRUD
+app.get('/api/admin/certificates', requireOwner, (_req, res) => {
+  res.json({ certificates: store.certificates });
+});
+
+app.post('/api/admin/certificates', requireOwner, (req, res) => {
+  const studentUsername = normalizeUsername(req.body?.studentUsername);
+  const studentName =
+    typeof req.body?.studentName === 'string' ? req.body.studentName.trim().slice(0, 80) : '';
+  const programTitle =
+    typeof req.body?.programTitle === 'string' ? req.body.programTitle.trim().slice(0, 80) : '';
+  const achievement =
+    typeof req.body?.achievement === 'string' ? req.body.achievement.trim().slice(0, 140) : '';
+  const scoreText =
+    typeof req.body?.scoreText === 'string' ? req.body.scoreText.trim().slice(0, 40) : '';
+  const issuedDate =
+    typeof req.body?.issuedDate === 'string' ? req.body.issuedDate.trim().slice(0, 32) : '';
+  const issuedBy =
+    typeof req.body?.issuedBy === 'string' ? req.body.issuedBy.trim().slice(0, 80) : '';
+
+  if (!studentName) {
+    res.status(400).json({ error: 'أدخل اسم الطالب للشهادة.' });
+    return;
+  }
+
+  const created: CertificateRecord = {
+    id: `cert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    studentUsername,
+    studentName,
+    programTitle: programTitle || 'منهج MINDORA — Super Mind',
+    achievement: achievement || 'التفوق والتميز في الحساب الذهني',
+    scoreText: scoreText || 'ممتاز',
+    issuedDate: issuedDate || new Date().toISOString().slice(0, 10),
+    issuedBy: issuedBy || 'Fatma Eldeep',
+    createdAt: Date.now(),
+  };
+
+  store.certificates = [created, ...store.certificates].slice(0, 200);
+  saveStore(store);
+  res.status(201).json({ certificate: created });
+});
+
+app.delete('/api/admin/certificates/:id', requireOwner, (req, res) => {
+  const before = store.certificates.length;
+  store.certificates = store.certificates.filter((c) => c.id !== req.params.id);
+  if (store.certificates.length === before) {
+    res.status(404).json({ error: 'الشهادة غير موجودة.' });
+    return;
+  }
   saveStore(store);
   res.json({ ok: true });
 });

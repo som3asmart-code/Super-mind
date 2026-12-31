@@ -1,4 +1,14 @@
-export type MathOperation = 'add' | 'sub' | 'mul' | 'div' | 'sqrt' | 'pow2';
+import type { VisibilityPermissions } from './platform';
+
+export type MathOperation =
+  | 'add'
+  | 'sub'
+  | 'mul'
+  | 'div'
+  | 'sqrt'
+  | 'pow2'
+  | 'cbrt'
+  | 'pow3';
 
 export type ExamDifficulty = 'easy' | 'medium' | 'hard';
 
@@ -12,6 +22,8 @@ export const OPERATION_META: Record<
   div: { label: 'قسمة', symbol: '÷' },
   sqrt: { label: 'جذر تربيعي', symbol: '√' },
   pow2: { label: 'تربيع', symbol: 'x²' },
+  cbrt: { label: 'جذر تكعيبي', symbol: '∛' },
+  pow3: { label: 'تكعيب', symbol: 'x³' },
 };
 
 export const ALL_OPERATIONS: MathOperation[] = [
@@ -21,6 +33,8 @@ export const ALL_OPERATIONS: MathOperation[] = [
   'div',
   'sqrt',
   'pow2',
+  'cbrt',
+  'pow3',
 ];
 
 export interface TimedExamConfig {
@@ -40,6 +54,7 @@ export interface StudentUserPublic {
   displayName: string;
   age: number;
   active: boolean;
+  permissions?: Partial<VisibilityPermissions>;
   createdAt: number;
 }
 

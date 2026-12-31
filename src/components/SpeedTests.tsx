@@ -441,7 +441,7 @@ export function SpeedTests({
       <div className="mx-auto mb-8 max-w-2xl text-center">
         <p className="mb-2 text-sm font-bold text-blue-800">تدريب الفلاش والسرعة حسب العمر</p>
         <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
-          اختبارات السرعة (سوبر مايند | Super Mind)
+          اختبارات السرعة (Super Mind)
         </h2>
         <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
           اختر عمر الطالب من 4 إلى 16 سنة ليتم ضبط صعوبة الاختبارات وسرعتها تلقائياً بما يناسب

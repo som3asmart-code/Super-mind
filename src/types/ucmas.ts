@@ -23,13 +23,13 @@ export interface RodState {
 }
 
 export const DEFAULT_TEACHER_PROFILE: TeacherProfile = {
-  name: 'Miss / Fatma Samir',
-  title: 'مدربة معتمدة للحساب الذهني وبرنامج سوبر مايند (Super Mind)',
-  city: 'حضوري وأونلاين لجميع المراحل',
+  name: 'Fatma Eldeep',
+  title: 'Super mind by Fatma Eldeep · منهج MINDORA',
+  city: 'فكّر أسرع.. احسب أذكى',
   exp: '+7',
   students: '+350',
   whatsapp: '201000000000',
-  bio: 'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج سوبر مايند (Super Mind)! نقدم تدريباً عملياً متدرجاً على السوروبان والحساب الذهني لتنشيط فصي الدماغ، وتحويل العمليات الحسابية من حفظ تقليدي إلى تخيل بصري سريع وممتع.',
+  bio: 'أهلاً بكم أولياء الأمور وطلابي الأبطال في Super mind by Fatma Eldeep! منهج MINDORA المتكامل للحساب الذهني والرياضيات الفيدية عبر 6 مراحل تدريبية متدرجة.',
   avatar: '',
 };
 
@@ -44,7 +44,7 @@ export const ROD_LABELS_AR = [
 ] as const;
 
 export const STORAGE_KEYS = {
-  profile: 'supermind_teacher_profile_v2',
+  profile: 'mindora_teacher_profile_v3',
   quizBest: 'ucmas_quiz_best_v1',
   flashBest: 'ucmas_flash_streak_v1',
   gallery: 'ucmas_gallery_photos_v1',

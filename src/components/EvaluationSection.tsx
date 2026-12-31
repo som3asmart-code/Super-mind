@@ -199,7 +199,7 @@ export function EvaluationSection({
 
   const cleanPhone = profile.whatsapp.replace(/\D/g, '') || '201000000000';
   const whatsappSummaryUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
-    `مرحباً ${profile.name}، نتيجة تقييم تحديد المستوى في برنامج سوبر مايند (Super Mind):\nالعمر: ${selectedAge} سنة\nالمرحلة: ${agePreset.stageLabel}\nالنتيجة: ${correctCount} من ${questions.length} (${placementAccuracy}%)\nالتقييم: ${placementVerdict.label}`
+    `مرحباً ${profile.name}، نتيجة تقييم تحديد المستوى في برنامج Super Mind:\nالعمر: ${selectedAge} سنة\nالمرحلة: ${agePreset.stageLabel}\nالنتيجة: ${correctCount} من ${questions.length} (${placementAccuracy}%)\nالتقييم: ${placementVerdict.label}`
   )}`;
 
   return (
