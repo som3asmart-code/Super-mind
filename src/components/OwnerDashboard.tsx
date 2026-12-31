@@ -7,6 +7,7 @@ import {
   Gift,
   KeyRound,
   LogOut,
+  Palette,
   Pencil,
   Plus,
   Save,
@@ -32,18 +33,21 @@ import {
 import {
   CertificateRecord,
   DEFAULT_PERMISSIONS,
+  DEFAULT_SITE_CONFIG,
   PERMISSION_LABELS,
   ProgramTrack,
   RewardItem,
+  SiteConfig,
   VisibilityPermissions,
 } from '../types/platform';
 import { api, setAuthToken } from '../utils/api';
 import { formatTimerMMSS } from '../utils/examGenerator';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
+import { OwnerInterfaceTab } from './OwnerInterfaceTab';
 import { OwnerProgramsRewardsTab } from './OwnerProgramsRewardsTab';
 import { PasskeyManagerPanel } from './PasskeyManagerPanel';
 
-type OwnerTab = 'exams' | 'users' | 'permissions' | 'rewards' | 'results';
+type OwnerTab = 'interface' | 'exams' | 'users' | 'permissions' | 'rewards' | 'results';
 
 interface OwnerDashboardProps {
   sessionUser: AuthSessionUser | null;
@@ -84,9 +88,10 @@ export function OwnerDashboard({
   const [authError, setAuthError] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<OwnerTab>('exams');
+  const [activeTab, setActiveTab] = useState<OwnerTab>('interface');
   const [requireStudentLogin, setRequireStudentLogin] = useState(false);
   const [welcomeMessageInput, setWelcomeMessageInput] = useState('');
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [ownerEnvManaged, setOwnerEnvManaged] = useState(false);
 
   const [exams, setExams] = useState<TimedExamConfig[]>([]);
@@ -150,6 +155,7 @@ export function OwnerDashboard({
         progsRes,
         rewsRes,
         certsRes,
+        siteRes,
       ] = await Promise.all([
         api.adminGetSettings(),
         api.adminGetExams(),
@@ -159,9 +165,11 @@ export function OwnerDashboard({
         api.adminGetPrograms(),
         api.adminGetRewards(),
         api.adminGetCertificates(),
+        api.adminGetSiteConfig(),
       ]);
       setRequireStudentLogin(settingsRes.requireStudentLogin);
-      setWelcomeMessageInput(settingsRes.welcomeMessage);
+      setWelcomeMessageInput(siteRes.welcomeMessage || settingsRes.welcomeMessage);
+      setSiteConfig(siteRes.siteConfig);
       setOwnerEnvManaged(settingsRes.ownerEnvManaged);
       setExams(examsRes.exams);
       setUsers(usersRes.users);
@@ -674,6 +682,7 @@ export function OwnerDashboard({
         <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
           {(
             [
+              { id: 'interface', label: 'الواجهة والمحتوى', icon: Palette },
               { id: 'exams', label: 'الاختبارات والوقت', icon: Clock },
               { id: 'users', label: `المستخدمون (${users.length})`, icon: Users },
               { id: 'permissions', label: 'صلاحيات الظهور', icon: Eye },
@@ -710,6 +719,20 @@ export function OwnerDashboard({
           <span>إلزام دخول الطالب (يوزر وباسورد)</span>
         </label>
       </div>
+
+      {/* TAB 0: FULL INTERFACE & CONTENT EDITOR */}
+      {activeTab === 'interface' && (
+        <OwnerInterfaceTab
+          siteConfig={siteConfig}
+          welcomeMessage={welcomeMessageInput}
+          onUpdated={(nextConfig, nextWelcome) => {
+            setSiteConfig(nextConfig);
+            setWelcomeMessageInput(nextWelcome);
+            onPublicDataChanged();
+          }}
+          onFeedback={showToast}
+        />
+      )}
 
       {/* TAB 1: EXAMS & TIME */}
       {activeTab === 'exams' && (

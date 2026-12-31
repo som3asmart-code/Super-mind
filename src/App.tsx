@@ -27,8 +27,10 @@ import {
 import {
   CertificateRecord,
   DEFAULT_PERMISSIONS,
+  DEFAULT_SITE_CONFIG,
   ProgramTrack,
   RewardItem,
+  SiteConfig,
   VisibilityPermissions,
 } from './types/platform';
 import {
@@ -66,11 +68,11 @@ export default function App() {
   // Server-backed session (token kept strictly in React/JS memory) & platform configs
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
-  const [guestDismissed, setGuestDismissed] = useState(false);
 
   const [publicExams, setPublicExams] = useState<TimedExamConfig[]>([]);
   const [requireStudentLogin, setRequireStudentLogin] = useState(false);
   const [welcomeMessage, setWelcomeMessage] = useState(DEFAULT_WELCOME_MSG);
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
 
   const [permissions, setPermissions] = useState<VisibilityPermissions>(DEFAULT_PERMISSIONS);
   const [programs, setPrograms] = useState<ProgramTrack[]>([]);
@@ -92,6 +94,7 @@ export default function App() {
       setAuthStatus(status);
       setRequireStudentLogin(status.requireStudentLogin);
       if (status.welcomeMessage) setWelcomeMessage(status.welcomeMessage);
+      if (status.siteConfig) setSiteConfig(status.siteConfig);
     } catch {
       // Keep current state on transient error
     }
@@ -111,6 +114,7 @@ export default function App() {
       setCertificates(platformRes.certificates);
       setServerStudentPoints(platformRes.studentPoints);
       if (platformRes.welcomeMessage) setWelcomeMessage(platformRes.welcomeMessage);
+      if (platformRes.siteConfig) setSiteConfig(platformRes.siteConfig);
     } catch {
       // Keep current state on transient network errors
     }
@@ -214,8 +218,8 @@ export default function App() {
   };
 
   useEffect(() => {
-    document.title = 'Super Mind by Fatma Eldeep';
-  }, [profile.name]);
+    document.title = `${siteConfig.brandName} · ${siteConfig.teacherName}`;
+  }, [siteConfig.brandName, siteConfig.teacherName]);
 
   const handleSaveProfile = (next: TeacherProfile): boolean => {
     const saved = writeStorage(STORAGE_KEYS.profile, next);
@@ -242,13 +246,11 @@ export default function App() {
     setAuthToken(null);
     setSessionUser(null);
     setStudentAccountOpen(false);
-    setGuestDismissed(false);
     setActiveView('home');
   };
 
   const handleLoginSuccess = (user: AuthSessionUser) => {
     setSessionUser(user);
-    setGuestDismissed(true);
     if (user.age) handleChangeAge(user.age);
     if (user.role === 'owner') {
       setActiveView('owner');
@@ -257,28 +259,30 @@ export default function App() {
     }
   };
 
-  const showLoginGate = !sessionUser && (requireStudentLogin || !guestDismissed);
+  const showLoginGate = !sessionUser;
 
   return (
     <>
       {showLoginGate ? (
         <LoginWelcomeScreen
           welcomeMessage={welcomeMessage}
-          teacherName={profile.name}
-          requireStudentLogin={requireStudentLogin}
+          siteConfig={siteConfig}
           onLogoTap={handleLogoTap}
           onLoginSuccess={handleLoginSuccess}
-          onContinueAsGuest={() => setGuestDismissed(true)}
         />
       ) : (
         <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
           <Header
-            brandName="Super Mind"
+            brandName={siteConfig.brandName}
+            logoImage={siteConfig.logoImage}
+            showAnnouncement={siteConfig.showAnnouncement}
+            announcementText={siteConfig.announcementText}
+            announcementTone={siteConfig.announcementTone}
             activeView={activeView}
             permissions={permissions}
             sessionUser={sessionUser}
             onLogoTap={handleLogoTap}
-            onOpenLogin={() => setGuestDismissed(false)}
+            onOpenLogin={() => setSessionUser(null)}
             onOpenStudentAccount={() => setStudentAccountOpen(true)}
             onNavigate={handleNavigate}
           />
@@ -286,7 +290,7 @@ export default function App() {
           <main className="flex-1">
             {activeView === 'home' && (
               <HomeOverview
-                profile={profile}
+                siteConfig={siteConfig}
                 selectedAge={selectedAge}
                 totalTestsCompleted={evalRecords.length}
                 studentPoints={studentPoints}
@@ -308,8 +312,13 @@ export default function App() {
                   <section className="mx-auto max-w-6xl px-3 pt-8 sm:px-6 sm:pt-12">
                     <div className="mx-auto mb-6 max-w-2xl text-center">
                       <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                        الاختبارات المحددة بوقت
+                        {siteConfig.timedExamsHeading}
                       </h1>
+                      {siteConfig.timedExamsSubtitle.trim() && (
+                        <p className="mt-2 text-sm text-slate-600">
+                          {siteConfig.timedExamsSubtitle}
+                        </p>
+                      )}
                     </div>
                     <TimedExamRunner
                       exams={publicExams}
@@ -391,7 +400,6 @@ export default function App() {
                   onSessionChange={(next) => {
                     setSessionUser(next);
                     if (!next) {
-                      setGuestDismissed(false);
                       setActiveView('home');
                     }
                   }}
@@ -405,7 +413,10 @@ export default function App() {
             )}
           </main>
 
-          <Footer academyName="Super Mind by Fatma Eldeep" />
+          <Footer
+            academyName={`${siteConfig.brandName} · ${siteConfig.teacherName}`}
+            footerText={siteConfig.footerText}
+          />
 
           <TeacherModal
             isOpen={isModalOpen}

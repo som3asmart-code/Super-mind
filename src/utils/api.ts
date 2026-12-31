@@ -10,10 +10,12 @@ import {
 } from '../types/exams';
 import {
   CertificateRecord,
+  CustomHomeBlock,
   ProgramTrack,
   PublicPlatformData,
   RewardIconType,
   RewardItem,
+  SiteConfig,
   VisibilityPermissions,
 } from '../types/platform';
 
@@ -261,6 +263,40 @@ export const api = {
     apiRequest<{ ok: boolean }>(`/api/admin/users/${encodeURIComponent(userId)}/passkeys`, {
       method: 'DELETE',
     }),
+
+  // Admin interface / site configuration & custom home blocks CRUD
+  adminGetSiteConfig: () =>
+    apiRequest<{ siteConfig: SiteConfig; welcomeMessage: string }>('/api/admin/site-config'),
+  adminUpdateSiteConfig: (payload: Partial<SiteConfig> & { welcomeMessage?: string }) =>
+    apiRequest<{ siteConfig: SiteConfig; welcomeMessage: string }>('/api/admin/site-config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  adminResetSiteConfig: () =>
+    apiRequest<{ siteConfig: SiteConfig; welcomeMessage: string }>('/api/admin/site-config/reset', {
+      method: 'POST',
+    }),
+  adminCreateCustomBlock: (payload: Omit<CustomHomeBlock, 'id'>) =>
+    apiRequest<{ block: CustomHomeBlock; siteConfig: SiteConfig }>('/api/admin/custom-blocks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminUpdateCustomBlock: (
+    id: string,
+    payload: Partial<Omit<CustomHomeBlock, 'id'>>
+  ) =>
+    apiRequest<{ block: CustomHomeBlock; siteConfig: SiteConfig }>(
+      `/api/admin/custom-blocks/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }
+    ),
+  adminDeleteCustomBlock: (id: string) =>
+    apiRequest<{ ok: boolean; siteConfig: SiteConfig }>(
+      `/api/admin/custom-blocks/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
 
   // WebAuthn / Fingerprint Passkeys
   webauthnStatus: () =>

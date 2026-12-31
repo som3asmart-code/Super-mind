@@ -1,4 +1,4 @@
-import type { VisibilityPermissions } from './platform';
+import type { SiteConfig, VisibilityPermissions } from './platform';
 
 export type MathOperation =
   | 'add'
@@ -97,4 +97,5 @@ export interface AuthStatusResponse {
   requireStudentLogin: boolean;
   ownerHasPasskey: boolean;
   welcomeMessage: string;
+  siteConfig?: SiteConfig;
 }

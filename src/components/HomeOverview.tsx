@@ -7,12 +7,16 @@ import {
   Zap,
 } from 'lucide-react';
 import { AppView } from '../types/evaluation';
-import { ProgramTrack, VisibilityPermissions } from '../types/platform';
-import { TeacherProfile } from '../types/ucmas';
+import {
+  CustomBlockAccent,
+  ProgramTrack,
+  SiteConfig,
+  VisibilityPermissions,
+} from '../types/platform';
 import { HeroSection } from './HeroSection';
 
 interface HomeOverviewProps {
-  profile: TeacherProfile;
+  siteConfig: SiteConfig;
   selectedAge: number;
   totalTestsCompleted: number;
   studentPoints: number;
@@ -21,8 +25,39 @@ interface HomeOverviewProps {
   onNavigate: (view: AppView) => void;
 }
 
+const BLOCK_ACCENT_STYLES: Record<
+  CustomBlockAccent,
+  { border: string; badge: string; bar: string }
+> = {
+  blue: {
+    border: 'border-blue-200',
+    badge: 'bg-blue-100 text-blue-900',
+    bar: 'bg-blue-800',
+  },
+  amber: {
+    border: 'border-amber-200',
+    badge: 'bg-amber-100 text-amber-900',
+    bar: 'bg-amber-500',
+  },
+  emerald: {
+    border: 'border-emerald-200',
+    badge: 'bg-emerald-100 text-emerald-900',
+    bar: 'bg-emerald-600',
+  },
+  indigo: {
+    border: 'border-indigo-200',
+    badge: 'bg-indigo-100 text-indigo-900',
+    bar: 'bg-indigo-600',
+  },
+  rose: {
+    border: 'border-rose-200',
+    badge: 'bg-rose-100 text-rose-900',
+    bar: 'bg-rose-600',
+  },
+};
+
 export function HomeOverview({
-  profile,
+  siteConfig,
   selectedAge,
   totalTestsCompleted,
   studentPoints,
@@ -48,7 +83,7 @@ export function HomeOverview({
       id: 'explain',
       visible: permissions.showExplain,
       title: 'شرح البرنامج',
-      subtitle: 'Super Mind · دليل ولي الأمر والطالب',
+      subtitle: `${siteConfig.brandName} · دليل ولي الأمر والطالب`,
       description:
         'تعرّف على فوائد الحساب الذهني، مستويات البرنامج، وطريقة قراءة وتحريك خرزات المعداد بسهولة.',
       action: 'افتح الشرح والدليل',
@@ -62,7 +97,7 @@ export function HomeOverview({
       title: 'التدريب والاختبارات',
       subtitle: `مناسب لعمر ${selectedAge} ${selectedAge <= 10 ? 'سنوات' : 'سنة'}`,
       description:
-        'معداد السوروبان داخل إطاره بدون تمرير، مع اختبارات الوقت والفلاش أنزان وتحدي الدقيقة.',
+        'معداد السوروبان داخل إطاره بدون تمرير، مع اختبارات الوقت والفلاش أنزان وتحدي السرعة.',
       action: 'ابدأ التدريب',
       icon: Zap,
       iconBg: 'bg-amber-50 text-amber-700',
@@ -107,16 +142,52 @@ export function HomeOverview({
           ? 'md:grid-cols-2'
           : 'grid-cols-1';
 
+  const visibleCustomBlocks = siteConfig.customBlocks.filter((b) => b.active);
+
   return (
     <div>
-      <HeroSection profile={profile} onNavigate={onNavigate} />
+      <HeroSection siteConfig={siteConfig} onNavigate={onNavigate} />
+
+      {/* Owner-added custom home cards/announcements */}
+      {visibleCustomBlocks.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {visibleCustomBlocks.map((blk) => {
+              const style = BLOCK_ACCENT_STYLES[blk.accent] || BLOCK_ACCENT_STYLES.blue;
+              return (
+                <div
+                  key={blk.id}
+                  className={`relative overflow-hidden rounded-2xl border bg-white p-5 shadow-sm ${style.border}`}
+                >
+                  <div className={`pointer-events-none absolute inset-x-0 top-0 h-1 ${style.bar}`} />
+                  {blk.badge && (
+                    <span
+                      className={`mb-2.5 inline-block rounded-lg px-2.5 py-0.5 text-[11px] font-bold ${style.badge}`}
+                    >
+                      {blk.badge}
+                    </span>
+                  )}
+                  <h3 className="text-base font-extrabold text-slate-900">{blk.title}</h3>
+                  {blk.body && (
+                    <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                      {blk.body}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {sections.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6 lg:pb-14">
           <div className="mb-8 text-center">
-            <p className="mb-1.5 text-sm font-bold text-blue-800">واجهة سهلة لولي الأمر والطالب</p>
+            <p className="mb-1.5 text-sm font-bold text-blue-800">
+              {siteConfig.sectionsSubheading}
+            </p>
             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
-              اختر القسم الذي تريد البدء به
+              {siteConfig.sectionsHeading}
             </h2>
           </div>
 
@@ -162,7 +233,7 @@ export function HomeOverview({
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-bold text-amber-700">برامج Super Mind</p>
+                <p className="text-xs font-bold text-amber-700">برامج {siteConfig.brandName}</p>
                 <h2 className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">
                   مسارات التدريب والهدايا وشهادة التقدير
                 </h2>

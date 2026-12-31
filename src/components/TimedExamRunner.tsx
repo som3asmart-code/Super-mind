@@ -257,11 +257,18 @@ export function TimedExamRunner({
         )}
       </div>
 
-      {/* Exam selector cards (clean labels only, NO verbose operation explanations) */}
+      {/* Exam selector cards */}
       {phase !== 'running' && (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {exams.map((exam) => {
             const selected = activeExam?.id === exam.id;
+            const diffBadgeClass =
+              exam.difficulty === 'easy'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : exam.difficulty === 'medium'
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-rose-50 text-rose-800 border-rose-200';
+
             return (
               <button
                 key={exam.id}
@@ -270,37 +277,51 @@ export function TimedExamRunner({
                   setSelectedExamId(exam.id);
                   setPhase('idle');
                 }}
-                className={`flex cursor-pointer flex-col rounded-2xl border p-4 text-right transition-colors ${
+                className={`group flex h-full cursor-pointer flex-col justify-between rounded-2xl border p-5 text-right transition-all ${
                   selected
-                    ? 'border-blue-900 bg-blue-50/70'
-                    : 'border-slate-200 bg-slate-50 hover:border-blue-300'
+                    ? 'border-blue-900 bg-blue-50/70 shadow-sm ring-1 ring-blue-900/15'
+                    : 'border-slate-200 bg-white hover:border-blue-300 hover:shadow-sm'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-extrabold text-slate-900">{exam.title}</span>
-                  <span
-                    dir="ltr"
-                    className="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-bold text-blue-900 tabular-nums"
-                  >
-                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                    {formatTimerMMSS(exam.durationSeconds)}
-                  </span>
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-base font-extrabold leading-snug text-slate-900">
+                      {exam.title}
+                    </h3>
+                    <span
+                      dir="ltr"
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums ${
+                        selected
+                          ? 'bg-blue-900 text-white'
+                          : 'bg-slate-100 text-blue-950'
+                      }`}
+                    >
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      {formatTimerMMSS(exam.durationSeconds)}
+                    </span>
+                  </div>
+
+                  {/* Clean separated operation symbols */}
+                  <div className="mt-4 flex flex-wrap gap-1.5" dir="ltr">
+                    {exam.operations.map((op) => (
+                      <span
+                        key={op}
+                        title={OPERATION_META[op].label}
+                        className="inline-flex min-w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs font-bold text-slate-800"
+                      >
+                        {OPERATION_META[op].symbol}
+                      </span>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-700">
-                  {exam.operations.map((op) => (
-                    <span
-                      key={op}
-                      className="rounded-lg bg-white px-2 py-0.5 font-mono text-slate-800 border border-slate-200"
-                    >
-                      {OPERATION_META[op].symbol}
-                    </span>
-                  ))}
-                  <span className="text-slate-400">·</span>
-                  <span className="text-slate-600">{DIFF_LABELS[exam.difficulty]}</span>
-                  <span className="text-slate-400">·</span>
+                {/* Clear bottom metadata row */}
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-3 text-xs font-bold">
+                  <span className={`rounded-lg border px-2.5 py-1 ${diffBadgeClass}`}>
+                    {DIFF_LABELS[exam.difficulty]}
+                  </span>
                   <span className="font-mono text-slate-600 tabular-nums">
-                    {exam.questionCount > 0 ? `${exam.questionCount} سؤال` : 'مفتوح'}
+                    {exam.questionCount > 0 ? `${exam.questionCount} سؤال` : 'أسئلة مفتوحة'}
                   </span>
                 </div>
               </button>

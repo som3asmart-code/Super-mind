@@ -5,16 +5,22 @@ import {
   Gift,
   Home,
   LogIn,
+  Megaphone,
   ShieldCheck,
   Zap,
 } from 'lucide-react';
+import { useState } from 'react';
 import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
 import { AppView } from '../types/evaluation';
 import { AuthSessionUser } from '../types/exams';
-import { VisibilityPermissions } from '../types/platform';
+import { AnnouncementTone, VisibilityPermissions } from '../types/platform';
 
 interface HeaderProps {
   brandName: string;
+  logoImage?: string;
+  showAnnouncement?: boolean;
+  announcementText?: string;
+  announcementTone?: AnnouncementTone;
   activeView: AppView;
   permissions: VisibilityPermissions;
   sessionUser: AuthSessionUser | null;
@@ -23,6 +29,12 @@ interface HeaderProps {
   onOpenStudentAccount: () => void;
   onNavigate: (view: AppView) => void;
 }
+
+const ANNOUNCEMENT_BAR_TONES: Record<AnnouncementTone, string> = {
+  gold: 'bg-amber-100 text-amber-950 border-amber-200',
+  blue: 'bg-blue-900 text-white border-blue-800',
+  emerald: 'bg-emerald-900 text-white border-emerald-800',
+};
 
 const ALL_NAV_ITEMS: {
   id: AppView;
@@ -39,6 +51,10 @@ const ALL_NAV_ITEMS: {
 
 export function Header({
   brandName,
+  logoImage,
+  showAnnouncement,
+  announcementText,
+  announcementTone = 'gold',
   activeView,
   permissions,
   sessionUser,
@@ -47,6 +63,9 @@ export function Header({
   onOpenStudentAccount,
   onNavigate,
 }: HeaderProps) {
+  const [logoFailed, setLogoFailed] = useState(false);
+  const activeLogo = logoImage && !logoFailed ? logoImage : missFatmaLogo;
+
   const navItems = ALL_NAV_ITEMS.filter((item) => {
     if (item.id === 'tests') {
       return permissions.showTests || permissions.showFlashAnzan || permissions.showSoroban;
@@ -67,19 +86,31 @@ export function Header({
 
   return (
     <>
+      {showAnnouncement && announcementText?.trim() && (
+        <div
+          className={`border-b px-3 py-2 text-center text-xs font-bold ${ANNOUNCEMENT_BAR_TONES[announcementTone]}`}
+        >
+          <div className="mx-auto flex max-w-6xl items-center justify-center gap-2">
+            <Megaphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{announcementText}</span>
+          </div>
+        </div>
+      )}
+
       <header className="sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-3 sm:gap-6 sm:px-6">
-          {/* Zone 1: Miss Fatma Logo (5 taps -> Owner Login) + Brand Wordmark */}
+          {/* Zone 1: Logo (5 taps -> Owner Login) + Brand Wordmark */}
           <div className="flex min-w-0 shrink-0 items-center gap-2.5">
             <button
               type="button"
               onClick={onLogoTap}
-              aria-label="شعار Miss Fatma — Super Mind"
+              aria-label={`شعار ${brandName}`}
               className="h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border-2 border-amber-400 bg-blue-950 shadow-sm transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
             >
               <img
-                src={missFatmaLogo}
-                alt="شعار Miss Fatma"
+                src={activeLogo}
+                alt={`شعار ${brandName}`}
+                onError={() => setLogoFailed(true)}
                 className="h-full w-full select-none object-cover"
                 draggable={false}
               />
@@ -119,7 +150,7 @@ export function Header({
             })}
           </nav>
 
-          {/* Zone 3: Session action (discreet — no visible Owner button unless Owner signed in) */}
+          {/* Zone 3: Session action */}
           <div className="flex shrink-0 items-center">
             {sessionUser?.role === 'owner' ? (
               <button

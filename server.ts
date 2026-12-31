@@ -20,10 +20,16 @@ import type {
 } from './src/types/exams.ts';
 import {
   DEFAULT_PERMISSIONS,
+  DEFAULT_SITE_CONFIG,
+  type AnnouncementTone,
   type CertificateRecord,
+  type CustomBlockAccent,
+  type CustomHomeBlock,
+  type HeroTheme,
   type ProgramTrack,
   type RewardIconType,
   type RewardItem,
+  type SiteConfig,
   type VisibilityPermissions,
 } from './src/types/platform.ts';
 
@@ -64,6 +70,7 @@ interface StoreData {
   ownerHash: string | null;
   requireStudentLogin: boolean;
   welcomeMessage: string;
+  siteConfig: SiteConfig;
   permissions: VisibilityPermissions;
   programs: ProgramTrack[];
   rewards: RewardItem[];
@@ -200,6 +207,181 @@ function mergePermissions(
   };
 }
 
+const VALID_HERO_THEMES = new Set<HeroTheme>(['navy', 'indigo', 'emerald', 'plum']);
+const VALID_ANNOUNCEMENT_TONES = new Set<AnnouncementTone>(['gold', 'blue', 'emerald']);
+const VALID_BLOCK_ACCENTS = new Set<CustomBlockAccent>([
+  'blue',
+  'amber',
+  'emerald',
+  'indigo',
+  'rose',
+]);
+
+function cleanText(val: unknown, fallback: string, maxLen: number): string {
+  if (typeof val !== 'string') return fallback;
+  return val.trim().slice(0, maxLen);
+}
+
+function sanitizeImageSrc(val: unknown): string {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 450_000) return '';
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return trimmed.slice(0, 1000);
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function sanitizeCustomBlock(raw: unknown): CustomHomeBlock | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = cleanText(obj.id, '', 60);
+  const title = cleanText(obj.title, '', 90);
+  const badge = cleanText(obj.badge, '', 40);
+  const body = cleanText(obj.body, '', 500);
+  if (!title) return null;
+  const accentRaw = typeof obj.accent === 'string' ? obj.accent : 'blue';
+  const accent: CustomBlockAccent = VALID_BLOCK_ACCENTS.has(accentRaw as CustomBlockAccent)
+    ? (accentRaw as CustomBlockAccent)
+    : 'blue';
+  return {
+    id: id || `blk-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    title,
+    badge,
+    body,
+    accent,
+    active: obj.active !== false,
+  };
+}
+
+function mergeSiteConfig(base: SiteConfig, raw: unknown): SiteConfig {
+  if (!raw || typeof raw !== 'object') return { ...base, customBlocks: [...base.customBlocks] };
+  const input = raw as Record<string, unknown>;
+  const nextTheme =
+    typeof input.heroTheme === 'string' && VALID_HERO_THEMES.has(input.heroTheme as HeroTheme)
+      ? (input.heroTheme as HeroTheme)
+      : base.heroTheme;
+  const nextTone =
+    typeof input.announcementTone === 'string' &&
+    VALID_ANNOUNCEMENT_TONES.has(input.announcementTone as AnnouncementTone)
+      ? (input.announcementTone as AnnouncementTone)
+      : base.announcementTone;
+
+  const customBlocks = Array.isArray(input.customBlocks)
+    ? input.customBlocks
+        .map((b) => sanitizeCustomBlock(b))
+        .filter((b): b is CustomHomeBlock => b !== null)
+        .slice(0, 12)
+    : [...base.customBlocks];
+
+  return {
+    brandName:
+      input.brandName !== undefined
+        ? cleanText(input.brandName, base.brandName, 50) || DEFAULT_SITE_CONFIG.brandName
+        : base.brandName,
+    tagline:
+      input.tagline !== undefined ? cleanText(input.tagline, base.tagline, 90) : base.tagline,
+    heroTitle:
+      input.heroTitle !== undefined
+        ? cleanText(input.heroTitle, base.heroTitle, 90) || DEFAULT_SITE_CONFIG.heroTitle
+        : base.heroTitle,
+    heroSubtitle:
+      input.heroSubtitle !== undefined
+        ? cleanText(input.heroSubtitle, base.heroSubtitle, 320)
+        : base.heroSubtitle,
+    heroTheme: nextTheme,
+    ctaTestsLabel:
+      input.ctaTestsLabel !== undefined
+        ? cleanText(input.ctaTestsLabel, base.ctaTestsLabel, 32) ||
+          DEFAULT_SITE_CONFIG.ctaTestsLabel
+        : base.ctaTestsLabel,
+    ctaExplainLabel:
+      input.ctaExplainLabel !== undefined
+        ? cleanText(input.ctaExplainLabel, base.ctaExplainLabel, 32) ||
+          DEFAULT_SITE_CONFIG.ctaExplainLabel
+        : base.ctaExplainLabel,
+    ctaEvaluateLabel:
+      input.ctaEvaluateLabel !== undefined
+        ? cleanText(input.ctaEvaluateLabel, base.ctaEvaluateLabel, 32) ||
+          DEFAULT_SITE_CONFIG.ctaEvaluateLabel
+        : base.ctaEvaluateLabel,
+    ctaWhatsappLabel:
+      input.ctaWhatsappLabel !== undefined
+        ? cleanText(input.ctaWhatsappLabel, base.ctaWhatsappLabel, 32) ||
+          DEFAULT_SITE_CONFIG.ctaWhatsappLabel
+        : base.ctaWhatsappLabel,
+    teacherName:
+      input.teacherName !== undefined
+        ? cleanText(input.teacherName, base.teacherName, 70) || DEFAULT_SITE_CONFIG.teacherName
+        : base.teacherName,
+    teacherTitle:
+      input.teacherTitle !== undefined
+        ? cleanText(input.teacherTitle, base.teacherTitle, 90)
+        : base.teacherTitle,
+    teacherCity:
+      input.teacherCity !== undefined
+        ? cleanText(input.teacherCity, base.teacherCity, 90)
+        : base.teacherCity,
+    teacherExp:
+      input.teacherExp !== undefined
+        ? cleanText(input.teacherExp, base.teacherExp, 16)
+        : base.teacherExp,
+    teacherStudents:
+      input.teacherStudents !== undefined
+        ? cleanText(input.teacherStudents, base.teacherStudents, 16)
+        : base.teacherStudents,
+    teacherWhatsapp:
+      input.teacherWhatsapp !== undefined
+        ? cleanText(input.teacherWhatsapp, base.teacherWhatsapp, 24).replace(/[^\d+]/g, '')
+        : base.teacherWhatsapp,
+    teacherAvatar:
+      input.teacherAvatar !== undefined
+        ? sanitizeImageSrc(input.teacherAvatar)
+        : base.teacherAvatar,
+    logoImage:
+      input.logoImage !== undefined ? sanitizeImageSrc(input.logoImage) : base.logoImage,
+    showAnnouncement:
+      typeof input.showAnnouncement === 'boolean'
+        ? input.showAnnouncement
+        : base.showAnnouncement,
+    announcementText:
+      input.announcementText !== undefined
+        ? cleanText(input.announcementText, base.announcementText, 200)
+        : base.announcementText,
+    announcementTone: nextTone,
+    sectionsSubheading:
+      input.sectionsSubheading !== undefined
+        ? cleanText(input.sectionsSubheading, base.sectionsSubheading, 90)
+        : base.sectionsSubheading,
+    sectionsHeading:
+      input.sectionsHeading !== undefined
+        ? cleanText(input.sectionsHeading, base.sectionsHeading, 90)
+        : base.sectionsHeading,
+    timedExamsHeading:
+      input.timedExamsHeading !== undefined
+        ? cleanText(input.timedExamsHeading, base.timedExamsHeading, 90)
+        : base.timedExamsHeading,
+    timedExamsSubtitle:
+      input.timedExamsSubtitle !== undefined
+        ? cleanText(input.timedExamsSubtitle, base.timedExamsSubtitle, 180)
+        : base.timedExamsSubtitle,
+    footerText:
+      input.footerText !== undefined
+        ? cleanText(input.footerText, base.footerText, 160)
+        : base.footerText,
+    customBlocks,
+  };
+}
+
 const DEFAULT_WELCOME_MESSAGE =
   'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.';
 
@@ -208,6 +390,7 @@ function createEmptyStore(): StoreData {
     ownerHash: null,
     requireStudentLogin: false,
     welcomeMessage: DEFAULT_WELCOME_MESSAGE,
+    siteConfig: { ...DEFAULT_SITE_CONFIG, customBlocks: [] },
     permissions: { ...DEFAULT_PERMISSIONS },
     programs: DEFAULT_PROGRAMS,
     rewards: DEFAULT_REWARDS,
@@ -235,6 +418,7 @@ function loadStore(): StoreData {
         typeof parsed.welcomeMessage === 'string' && parsed.welcomeMessage.trim()
           ? parsed.welcomeMessage.trim().slice(0, 260)
           : DEFAULT_WELCOME_MESSAGE,
+      siteConfig: mergeSiteConfig(DEFAULT_SITE_CONFIG, parsed.siteConfig),
       permissions: mergePermissions(DEFAULT_PERMISSIONS, parsed.permissions),
       programs: Array.isArray(parsed.programs) ? parsed.programs : DEFAULT_PROGRAMS,
       rewards: Array.isArray(parsed.rewards) ? parsed.rewards : DEFAULT_REWARDS,
@@ -475,7 +659,7 @@ function normalizeUsername(raw: unknown): string {
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '200kb' }));
+app.use(express.json({ limit: '1.5mb' }));
 app.use(attachUser);
 
 // Basic API security headers
@@ -493,6 +677,7 @@ app.get('/api/auth/status', (_req, res) => {
     requireStudentLogin: store.requireStudentLogin,
     ownerHasPasskey: store.passkeys.some((p) => p.ownerType === 'owner'),
     welcomeMessage: store.welcomeMessage,
+    siteConfig: store.siteConfig,
   });
 });
 
@@ -967,6 +1152,10 @@ app.get('/api/platform', (req: AuthenticatedRequest, res) => {
     certificates,
     studentPoints,
     welcomeMessage: store.welcomeMessage,
+    siteConfig: {
+      ...store.siteConfig,
+      customBlocks: store.siteConfig.customBlocks.filter((b) => b.active),
+    },
   });
 });
 
@@ -1529,6 +1718,97 @@ app.delete('/api/admin/certificates/:id', requireOwner, (req, res) => {
   }
   saveStore(store);
   res.json({ ok: true });
+});
+
+// Site Interface / Content Config CRUD (Owner only)
+app.get('/api/admin/site-config', requireOwner, (_req, res) => {
+  res.json({
+    siteConfig: store.siteConfig,
+    welcomeMessage: store.welcomeMessage,
+  });
+});
+
+app.put('/api/admin/site-config', requireOwner, (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  store.siteConfig = mergeSiteConfig(store.siteConfig, body);
+  if (typeof body.welcomeMessage === 'string') {
+    const cleaned = body.welcomeMessage.trim().slice(0, 260);
+    store.welcomeMessage = cleaned || DEFAULT_WELCOME_MESSAGE;
+  }
+  saveStore(store);
+  res.json({
+    siteConfig: store.siteConfig,
+    welcomeMessage: store.welcomeMessage,
+  });
+});
+
+app.post('/api/admin/site-config/reset', requireOwner, (_req, res) => {
+  store.siteConfig = {
+    ...DEFAULT_SITE_CONFIG,
+    customBlocks: store.siteConfig.customBlocks,
+  };
+  store.welcomeMessage = DEFAULT_WELCOME_MESSAGE;
+  saveStore(store);
+  res.json({
+    siteConfig: store.siteConfig,
+    welcomeMessage: store.welcomeMessage,
+  });
+});
+
+app.post('/api/admin/custom-blocks', requireOwner, (req, res) => {
+  if (store.siteConfig.customBlocks.length >= 12) {
+    res.status(400).json({ error: 'الحد الأقصى للبطاقات المخصصة هو 12 بطاقة.' });
+    return;
+  }
+  const block = sanitizeCustomBlock({
+    ...(req.body || {}),
+    id: `blk-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+  });
+  if (!block) {
+    res.status(400).json({ error: 'أدخل عنواناً للبطاقة.' });
+    return;
+  }
+  store.siteConfig = {
+    ...store.siteConfig,
+    customBlocks: [...store.siteConfig.customBlocks, block],
+  };
+  saveStore(store);
+  res.status(201).json({ block, siteConfig: store.siteConfig });
+});
+
+app.put('/api/admin/custom-blocks/:id', requireOwner, (req, res) => {
+  const idx = store.siteConfig.customBlocks.findIndex((b) => b.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'البطاقة غير موجودة.' });
+    return;
+  }
+  const existing = store.siteConfig.customBlocks[idx];
+  const updated = sanitizeCustomBlock({
+    ...existing,
+    ...(req.body || {}),
+    id: existing.id,
+  });
+  if (!updated) {
+    res.status(400).json({ error: 'أدخل عنواناً للبطاقة.' });
+    return;
+  }
+  const next = [...store.siteConfig.customBlocks];
+  next[idx] = updated;
+  store.siteConfig = { ...store.siteConfig, customBlocks: next };
+  saveStore(store);
+  res.json({ block: updated, siteConfig: store.siteConfig });
+});
+
+app.delete('/api/admin/custom-blocks/:id', requireOwner, (req, res) => {
+  const before = store.siteConfig.customBlocks.length;
+  const next = store.siteConfig.customBlocks.filter((b) => b.id !== req.params.id);
+  if (next.length === before) {
+    res.status(404).json({ error: 'البطاقة غير موجودة.' });
+    return;
+  }
+  store.siteConfig = { ...store.siteConfig, customBlocks: next };
+  saveStore(store);
+  res.json({ ok: true, siteConfig: store.siteConfig });
 });
 
 // Return JSON 404 for unknown API routes
