@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أكاديمية الحساب الذهني | UCMAS & Soroban</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #3b82f6;
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+      --success: #10b981;
+      --danger: #ef4444;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --wood: #78350f;
+      --wood-light: #b45309;
+      --bead: #ea580c;
+      --bead-active: #f59e0b;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    /* Header & Navbar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-container {
+      max-width: 1200px;
+      margin: auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+    }
+
+    nav ul {
+      list-style: none;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    nav a {
+      text-decoration: none;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 7px 12px;
+      border-radius: 10px;
+      transition: 0.2s;
+    }
+
+    nav a:hover {
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.95rem;
+      transition: 0.2s;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(37, 99, 235, 0.25); }
+
+    .btn-accent {
+      background: linear-gradient(135deg, var(--accent-dark), var(--accent));
+      color: #fff;
+    }
+    .btn-accent:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(245, 158, 11, 0.3); }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--primary);
+      border: 2px solid var(--border);
+    }
+    .btn-outline:hover { border-color: var(--primary-light); background: #eff6ff; }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 0.85rem;
+      border-radius: 9px;
+    }
+
+    /* Sections */
+    section {
+      padding: 60px 20px;
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    .section-title {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .section-badge {
+      display: inline-block;
+      background: #dbeafe;
+      color: var(--primary);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .section-title h2 {
+      font-size: 2rem;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .section-title p {
+      color: var(--muted);
+      max-width: 650px;
+      margin: auto;
+    }
+
+    /* Hero / Teacher Card */
+    .hero {
+      padding-top: 35px;
+    }
+
+    .hero-box {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #2563eb 100%);
+      color: #fff;
+      border-radius: 26px;
+      padding: 40px;
+      display: grid;
+      grid-template-columns: 1.3fr 0.9fr;
+      gap: 35px;
+      align-items: center;
+      box-shadow: 0 20px 40px -10px rgba(30, 58, 138, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-box::after {
+      content: "";
+      position: absolute;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      top: -80px;
+      left: -80px;
+      pointer-events: none;
+    }
+
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.15);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      margin-bottom: 15px;
+    }
+
+    .hero h1 {
+      font-size: 2.3rem;
+      line-height: 1.35;
+      margin-bottom: 14px;
+    }
+
+    .hero p {
+      color: #e2e8f0;
+      font-size: 1.05rem;
+      margin-bottom: 24px;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .teacher-card {
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 22px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .teacher-avatar {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      background: #fff;
+      border: 4px solid var(--accent);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      color: var(--primary);
+      font-size: 2.6rem;
+      font-weight: 800;
+    }
+
+    .teacher-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .teacher-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .stat-item strong {
+      display: block;
+      font-size: 1.25rem;
+      color: #fde68a;
+    }
+
+    .stat-item span {
+      font-size: 0.8rem;
+      color: #e2e8f0;
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h3 {
+      margin-bottom: 10px;
+      color: var(--primary);
+      font-size: 1.2rem;
+    }
+
+    .icon-box {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 1.5rem;
+      margin-bottom: 14px;
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    /* Tabs for Parent & Student */
+    .tabs-bar {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 2px solid var(--border);
+      background: #fff;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--muted);
+      transition: 0.2s;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .check-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .check-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      color: var(--muted);
+    }
+
+    .check-list li::before {
+      content: "✓";
+      display: inline-grid;
+      place-items: center;
+      min-width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #dcfce7;
+      color: #15803d;
+      font-weight: 800;
+      font-size: 0.85rem;
+      margin-top: 2px;
+    }
+
+    /* Interactive Soroban Abacus */
+    .abacus-wrapper {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .abacus-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .abacus-readout {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .value-display {
+      background: #0f172a;
+      color: #fde68a;
+      font-size: 2rem;
+      font-weight: 800;
+      padding: 8px 24px;
+      border-radius: 14px;
+      min-width: 170px;
+      text-align: center;
+      letter-spacing: 2px;
+      direction: ltr;
+    }
+
+    .challenge-pill {
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      display: none;
+    }
+
+    .challenge-pill.show {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .abacus-scroll {
+      overflow-x: auto;
+      padding: 10px 0;
+    }
+
+    .soroban-frame {
+      direction: ltr; /* الآحاد في أقصى اليمين دائماً */
+      background: linear-gradient(180deg, #92400e, #78350f);
+      border: 10px solid #451a03;
+      border-radius: 18px;
+      padding: 0 18px;
+      min-width: 560px;
+      max-width: 780px;
+      margin: auto;
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.35), 0 14px 28px rgba(69, 26, 3, 0.25);
+      user-select: none;
+    }
+
+    .soroban-rods {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      position: relative;
+    }
+
+    .rod {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .rod-shaft {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      background: linear-gradient(90deg, #d6d3d1, #a8a29e, #78716c);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1;
+    }
+
+    .upper-deck {
+      position: relative;
+      width: 100%;
+      height: 72px;
+      background: rgba(255, 248, 235, 0.94);
+    }
+
+    .reckoning-bar {
+      width: 100%;
+      height: 12px;
+      background: linear-gradient(180deg, #292524, #57534e, #292524);
+      z-index: 3;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .unit-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #fef08a;
+    }
+
+    .lower-deck {
+      position: relative;
+      width: 100%;
+      height: 168px;
+      background: rgba(255, 248, 235, 0.94);
+    }
+
+    .bead {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 56px;
+      height: 28px;
+      border-radius: 50% / 45%;
+      background: radial-gradient(circle at 35% 30%, #fb923c, #c2410c 75%, #7c2d12);
+      border: 2px solid #7c2d12;
+      box-shadow: 0 3px 5px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      z-index: 2;
+      transition: top 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s;
+    }
+
+    .bead:hover {
+      filter: brightness(1.12);
+    }
+
+    .bead.active {
+      background: radial-gradient(circle at 35% 30%, #fde047, #f59e0b 70%, #b45309);
+      border-color: #92400e;
+    }
+
+    .rod-labels {
+      direction: ltr;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      min-width: 560px;
+      max-width: 780px;
+      margin: 10px auto 0;
+      text-align: center;
+    }
+
+    .rod-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 8px;
+    }
+
+    .rod-label strong {
+      display: block;
+      color: var(--primary);
+      font-size: 1rem;
+    }
+
+    /* Speed Tests Section */
+    .test-container {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .control-group label {
+      display: block;
+      font-weight: 700;
+      font-size: 0.88rem;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
+
+    .control-group select,
+    .control-group input,
+    .modal-body input,
+    .modal-body textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-family: inherit;
+      font-size: 0.95rem;
+      background: #f8fafc;
+    }
+
+    .flash-stage {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #fff;
+      border-radius: 20px;
+      min-height: 250px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .flash-number {
+      font-size: 4.5rem;
+      font-weight: 900;
+      direction: ltr;
+      letter-spacing: 2px;
+      min-height: 95px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .flash-number.plus { color: #38bdf8; }
+    .flash-number.minus { color: #fb923c; }
+
+    .flash-progress {
+      width: 100%;
+      max-width: 420px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+
+    .flash-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s;
+    }
+
+    .answer-box {
+      display: none;
+      margin-top: 18px;
+      width: 100%;
+      max-width: 360px;
+    }
+
+    .answer-box.show {
+      display: block;
+    }
+
+    .answer-input {
+      width: 100%;
+      padding: 12px;
+      font-size: 1.6rem;
+      text-align: center;
+      border-radius: 12px;
+      border: 2px solid var(--accent);
+      font-weight: 800;
+      margin-bottom: 12px;
+      direction: ltr;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+      direction: ltr;
+    }
+
+    .key-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 1.15rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .key-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .result-banner {
+      margin-top: 16px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-weight: 700;
+      display: none;
+    }
+    .result-banner.ok { display: block; background: #dcfce7; color: #166534; }
+    .result-banner.bad { display: block; background: #fee2e2; color: #991b1b; }
+
+    /* Speed Quiz Mode */
+    .quiz-hud {
+      display: flex;
+      justify-content: space-around;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 10px 18px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 500px;
+      margin-bottom: 18px;
+      font-weight: 700;
+    }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+    }
+
+    .gallery-item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: 0.2s;
+    }
+
+    .gallery-item:hover {
+      transform: translateY(-4px);
+    }
+
+    .gallery-visual {
+      height: 185px;
+      background: #eff6ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .gallery-visual img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .gallery-caption {
+      padding: 16px;
+    }
+
+    .gallery-caption h4 {
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .gallery-caption p {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 200;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      background: #fff;
+      border-radius: 20px;
+      max-width: 520px;
+      width: 100%;
+      padding: 24px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-body {
+      display: grid;
+      gap: 12px;
+    }
+
+    footer {
+      background: #0f172a;
+      color: #cbd5e1;
+      text-align: center;
+      padding: 32px 20px;
+      margin-top: 40px;
+    }
+
+    @media (max-width: 900px) {
+      .hero-box { grid-template-columns: 1fr; padding: 26px; }
+      .grid-3, .grid-4, .controls-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 600px) {
+      .grid-2, .grid-3, .grid-4, .controls-grid { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 1.7rem; }
+      .flash-number { font-size: 3.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="nav-container">
+      <a href="#top" class="brand">
+        <span class="brand-icon">🧮</span>
+        <span id="navBrand">أكاديمية الحساب الذهني</span>
+      </a>
+      <nav>
+        <ul>
+          <li><a href="#program">عن البرنامج</a></li>
+          <li><a href="#abacus">المعداد التفاعلي</a></li>
+          <li><a href="#tests">اختبارات السرعة</a></li>
+          <li><a href="#gallery">الصور والمعدادات</a></li>
+          <li>
+            <button class="btn btn-outline btn-sm" onclick="openTeacherModal()">⚙️ تخصيص للمعلم</button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero & Teacher Intro -->
+  <section class="hero" id="top">
+    <div class="hero-box">
+      <div>
+        <div class="hero-tag">🌟 برنامج UCMAS والحساب الذهني المعتمد</div>
+        <h1>نبني عقل طفلك بالتركيز والسرعة والثقة في الحساب الذهني</h1>
+        <p id="teacherBioText">
+          أهلاً بكم أولياء الأمور وطلابي الأبطال! نقدم تدريباً عملياً متدرجاً على السوروبان واليوسي ماس لتنشيط فصي الدماغ، وتحويل العمليات الحسابية من حفظ تقليدي إلى تخيل بصري سريع وممتع.
+        </p>
+        <div class="hero-actions">
+          <a href="#abacus" class="btn btn-accent">🧮 جرب المعداد الآن</a>
+          <a href="#tests" class="btn btn-outline" style="background: rgba(255,255,255,0.12); color:#fff; border-color: rgba(255,255,255,0.35);">⚡ ابدأ اختبار السرعة</a>
+          <a id="whatsappLink" href="#" target="_blank" class="btn btn-success">💬 تواصل واتساب</a>
+        </div>
+      </div>
+
+      <div class="teacher-card">
+        <div class="teacher-avatar" id="teacherAvatarBox">أ</div>
+        <h2 id="teacherNameDisplay">أ/ محمد عبد الله</h2>
+        <p id="teacherTitleDisplay" style="color:#fde68a; font-weight:600; margin-bottom:4px;">مدرب معتمد للحساب الذهني و UCMAS</p>
+        <p id="teacherCityDisplay" style="font-size:0.9rem; color:#e2e8f0;">حضوري وأونلاين لجميع المراحل</p>
+        <div class="teacher-stats">
+          <div class="stat-item">
+            <strong id="statExp">+7</strong>
+            <span>سنوات خبرة</span>
+          </div>
+          <div class="stat-item">
+            <strong id="statStudents">+350</strong>
+            <span>طالب وطالبة</span>
+          </div>
+          <div class="stat-item">
+            <strong>4 - 14</strong>
+            <span>سنوات (العمر)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- UCMAS Explanation for Parent & Student -->
+  <section id="program">
+    <div class="section-title">
+      <span class="section-badge">لولي الأمر والطالب</span>
+      <h2>ما هو برنامج اليوسي ماس والحساب الذهني؟</h2>
+      <p>برنامج علمي يعتمد على المعداد الياباني (السوروبان) لتحفيز الذاكرة التصويرية، ثم الانتقال للحساب التخيلي بدون معداد.</p>
+    </div>
+
+    <div class="tabs-bar">
+      <button class="tab-btn active" onclick="switchProgramTab('parent', this)">👨‍👩‍👧‍👦 رسالة لولي الأمر</button>
+      <button class="tab-btn" onclick="switchProgramTab('student', this)">🚀 رسالة للطالب البطل</button>
+      <button class="tab-btn" onclick="switchProgramTab('levels', this)">📚 مستويات البرنامج</button>
+      <button class="tab-btn" onclick="switchProgramTab('howto', this)">💡 كيف نقرأ المعداد؟</button>
+    </div>
+
+    <div id="tab-parent" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="icon-box">🧠</div>
+          <h3>لماذا يختار ولي الأمر اليوسي ماس لطفله؟</h3>
+          <p style="color:var(--muted)">الهدف ليس مجرد السرعة في الجمع والطرح، بل بناء قدرات عقلية شاملة تنعكس على كل المواد الدراسية:</p>
+          <ul class="check-list">
+            <li>تنمية التركيز والانتباه وتقليل التشتت أثناء المذاكرة.</li>
+            <li>تنشيط الذاكرة البصرية والسمعية عبر تدريبات الفلاش والاستماع.</li>
+            <li>كسر رهبة الرياضيات وبناء ثقة قوية بالنفس أمام الاختبارات.</li>
+            <li>متابعة دورية أسبوعية لولي الأمر لقياس تطور سرعة ودقة الطالب.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="icon-box">📅</div>
+          <h3>خطة التدريب والمتابعة المنزلية</h3>
+          <p style="color:var(--muted)">نعتمد منهجية واضحة وسهلة لا تثقل كاهل الأسرة:</p>
+          <ul class="check-list">
+            <li>حصتان أسبوعياً (تدريب عملي + مسابقات تحفيزية).</li>
+            <li>10 دقائق يومياً في المنزل على المعداد أو اختبار السرعة هنا.</li>
+            <li>تقييم دوري بنهاية كل وحدة وشهادة تقدير عند اجتياز المستوى.</li>
+            <li>إشراك ولي الأمر في متابعة تقارير الأداء والاختبارات الشهرية.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-student" class="tab-panel">
+      <div class="grid-3">
+        <div class="card">
+          <div class="icon-box">🎮</div>
+          <h3>التعلم باللعب والتحدي</h3>
+          <p style="color:var(--muted)">تحريك الخرزات بالأصابع يحوّل الأرقام لألعاب ذكاء، وتحديات السرعة تخليك أسرع من الآلة الحاسبة!</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">⚡</div>
+          <h3>السحر التخيلي (الأنزان)</h3>
+          <p style="color:var(--muted)">بعد التعود على المعداد، هترسم المعداد جوه خيالك وتحرك خرزاته في دماغك وتطلع الناتج في ثوانٍ.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">🏆</div>
+          <h3>أبطال المسابقات</h3>
+          <p style="color:var(--muted)">كل مستوى تخلصه تقرب أكتر من لقب البطل وتستعد للمسابقات والاختبارات السريعة.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-levels" class="tab-panel">
+      <div class="grid-4">
+        <div class="card">
+          <span class="section-badge">المستوى 1</span>
+          <h3>التأسيسي</h3>
+          <p style="color:var(--muted)">التعرف على المعداد، مسكة القلم، تمثيل الأعداد من 0 إلى 99، والجمع والطرح المباشر.</p>
+        </div>
+        <div class="card">
+          <span class="section-badge">المستوى 2</span>
+          <h3>الأصدقاء الصغار</h3>
+          <p style="color:var(--muted)">مكملات العدد 5 (أصدقاء الخمسة)، وبداية التدريب على التخيل البصري (الأنزان البسيط).</p>
+        </div>
+        <div class="card">
+          <span class="section-badge">المستوى 3</span>
+          <h3>الأصدقاء الكبار</h3>
+          <p style="color:var(--muted)">مكملات العدد 10 والجمع والطرح المركب، وزيادة سرعة الفلاش لثلاث خانات.</p>
+        </div>
+        <div class="card">
+          <span class="section-badge">المستوى 4</span>
+          <h3>المتقدم والبطولات</h3>
+          <p style="color:var(--muted)">الضرب والقسمة على المعداد، الفلاش السريع، وتأهيل الطالب للمسابقات.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-howto" class="tab-panel">
+      <div class="grid-3">
+        <div class="card">
+          <h3>1️⃣ الخرزة العلوية (السماء)</h3>
+          <p style="color:var(--muted)">لكل عمود خرزة واحدة في الأعلى قيمتها <strong>5</strong> (في الآحاد) أو 50 في العشرات. عند إنزالها للعارضة الوسطى تُحتسب.</p>
+        </div>
+        <div class="card">
+          <h3>2️⃣ الخرزات السفلية (الأرض)</h3>
+          <p style="color:var(--muted)">أربع خرزات أسفل العارضة، قيمة كل خرزة <strong>1</strong>. عند رفعها للأعلى لتلامس العارضة الوسطى تُحتسب في الناتج.</p>
+        </div>
+        <div class="card">
+          <h3>3️⃣ الأعمدة والمنازل</h3>
+          <p style="color:var(--muted)">نبدأ القراءة من <strong>اليمين لليسار</strong>: العمود الأول الآحاد، الثاني العشرات، الثالث المئات، وهكذا.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Abacus -->
+  <section id="abacus">
+    <div class="section-title">
+      <span class="section-badge">تطبيق عملي مباشر</span>
+      <h2>المعداد التفاعلي (السوروبان)</h2>
+      <p>اضغط على الخرزات لتحريكها باتجاه العارضة الوسطى وشاهد الرقم يتكوّن فوراً، أو جرب تحدي تكوين الأرقام.</p>
+    </div>
+
+    <div class="abacus-wrapper">
+      <div class="abacus-top-bar">
+        <div class="abacus-readout">
+          <div>
+            <small style="display:block; color:var(--muted); font-weight:700;">القيمة الحالية على المعداد:</small>
+            <div class="value-display" id="abacusTotal">0</div>
+          </div>
+          <div class="challenge-pill" id="abacusChallengeBox">
+            🎯 المطلوب تمثيل الرقم: <strong id="abacusTargetVal">0</strong>
+            <span id="abacusChallengeStatus"></span>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-accent btn-sm" onclick="startAbacusChallenge()">🎯 تحدي رقم عشوائي</button>
+          <button class="btn btn-outline btn-sm" onclick="toggleSound()" id="soundBtn">🔊 الصوت: يعمل</button>
+          <button class="btn btn-primary btn-sm" onclick="resetAbacus()">🔄 تصفير المعداد</button>
+        </div>
+      </div>
+
+      <div class="abacus-scroll">
+        <div class="soroban-frame">
+          <div class="soroban-rods" id="sorobanRods"></div>
+        </div>
+        <div class="rod-labels" id="rodLabels"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Speed Tests -->
+  <section id="tests">
+    <div class="section-title">
+      <span class="section-badge">تدريب الفلاش والسرعة</span>
+      <h2>اختبارات السرعة (يوسي ماس)</h2>
+      <p>اختر المستوى والسرعة المناسبة، ودرّب عقلك على حساب الأرقام المتتابعة ذهنياً أو في سباق الدقيقة الواحدة.</p>
+    </div>
+
+    <div class="tabs-bar">
+      <button class="tab-btn active" onclick="switchTestMode('flash', this)">⚡ اختبار الفلاش (Flash Anzan)</button>
+      <button class="tab-btn" onclick="switchTestMode('quiz', this)">⏱️ تحدي الدقيقة (60 ثانية)</button>
+    </div>
+
+    <!-- Flash Mode -->
+    <div id="test-flash" class="test-container">
+      <div class="controls-grid">
+        <div class="control-group">
+          <label>عدد الخانات (المستوى)</label>
+          <select id="flashDigits">
+            <option value="1">آحاد (1 - 9)</option>
+            <option value="2">عشرات (10 - 99)</option>
+            <option value="3">مئات (100 - 999)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>نوع العمليات</label>
+          <select id="flashOps">
+            <option value="add">جمع فقط</option>
+            <option value="add_sub" selected>جمع وطرح</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>عدد الأرقام</label>
+          <select id="flashCount">
+            <option value="3">3 أرقام</option>
+            <option value="5" selected>5 أرقام</option>
+            <option value="7">7 أرقام</option>
+            <option value="10">10 أرقام</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>السرعة</label>
+          <select id="flashSpeed">
+            <option value="1500">بطيء (1.5 ثانية)</option>
+            <option value="1000" selected>متوسط (1 ثانية)</option>
+            <option value="650">سريع (0.65 ثانية)</option>
+            <option value="380">خارق (0.38 ثانية)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="text-align:center; margin-bottom:18px;">
+        <button class="btn btn-primary" id="startFlashBtn" onclick="startFlashTest()">▶️ ابدأ اختبار الفلاش</button>
+      </div>
+
+      <div class="flash-stage">
+        <div id="flashStatusText" style="color:#94a3b8; font-weight:600;">اضغط على "ابدأ اختبار الفلاش" للاستعداد</div>
+        <div class="flash-number" id="flashDisplay">—</div>
+        <div class="flash-progress"><div class="flash-progress-bar" id="flashProgressBar"></div></div>
+
+        <div class="answer-box" id="flashAnswerBox">
+          <input type="number" id="flashUserAnswer" class="answer-input" placeholder="اكتب الناتج" onkeydown="if(event.key==='Enter') checkFlashAnswer()" />
+          <div class="keypad">
+            <button class="key-btn" onclick="appendDigit('1')">1</button>
+            <button class="key-btn" onclick="appendDigit('2')">2</button>
+            <button class="key-btn" onclick="appendDigit('3')">3</button>
+            <button class="key-btn" onclick="appendDigit('4')">4</button>
+            <button class="key-btn" onclick="appendDigit('5')">5</button>
+            <button class="key-btn" onclick="appendDigit('6')">6</button>
+            <button class="key-btn" onclick="appendDigit('7')">7</button>
+            <button class="key-btn" onclick="appendDigit('8')">8</button>
+            <button class="key-btn" onclick="appendDigit('9')">9</button>
+            <button class="key-btn" onclick="clearDigit()">مسح</button>
+            <button class="key-btn" onclick="appendDigit('0')">0</button>
+            <button class="key-btn" style="background:var(--success);" onclick="checkFlashAnswer()">✓</button>
+          </div>
+          <button class="btn btn-accent" style="width:100%;" onclick="checkFlashAnswer()">تحقق من الإجابة</button>
+        </div>
+
+        <div class="result-banner" id="flashResultBanner"></div>
+      </div>
+    </div>
+
+    <!-- 60s Speed Quiz Mode -->
+    <div id="test-quiz" class="test-container" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+        <div class="control-group" style="min-width:220px;">
+          <label>مستوى السباق</label>
+          <select id="quizLevel">
+            <option value="easy">سهل (جمع وطرح رقمين من 1-9)</option>
+            <option value="medium">متوسط (3 أرقام من 1-20)</option>
+            <option value="hard">بطل (جمع وطرح عشرات 10-99)</option>
+          </select>
+        </div>
+        <button class="btn btn-accent" onclick="startSpeedQuiz()">🏁 ابدأ تحدي 60 ثانية</button>
+      </div>
+
+      <div class="flash-stage">
+        <div class="quiz-hud">
+          <span>⏳ الوقت: <strong id="quizTimer">60</strong> ث</span>
+          <span>⭐ النقاط: <strong id="quizScore">0</strong></span>
+          <span>🏆 أعلى رقم: <strong id="quizBest">0</strong></span>
+        </div>
+        <div class="flash-number" id="quizQuestion" style="font-size:3rem;">جاهز؟</div>
+        <div class="answer-box" id="quizAnswerBox">
+          <input type="number" id="quizInput" class="answer-input" placeholder="الناتج + Enter" onkeydown="if(event.key==='Enter') submitQuizAnswer()" />
+          <button class="btn btn-success" style="width:100%;" onclick="submitQuizAnswer()">إرسال الإجابة</button>
+        </div>
+        <div class="result-banner" id="quizResultBanner"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gallery & Abacus Types -->
+  <section id="gallery">
+    <div class="section-title">
+      <span class="section-badge">معرض الصور والمعدادات</span>
+      <h2>أنواع المعدادات وصور من التدريب</h2>
+      <p>تعرف على الأدوات المستخدمة في البرنامج، ويمكن للمعلم إضافة صور حقيقية من الحصص وتكريم الطلاب مباشرة.</p>
+    </div>
+
+    <div style="text-align:center; margin-bottom:24px;">
+      <label class="btn btn-outline" style="cursor:pointer;">
+        📸 إضافة صورة للمعرض (من جهازك)
+        <input type="file" accept="image/*" style="display:none;" onchange="addGalleryPhoto(event)" />
+      </label>
+    </div>
+
+    <div class="gallery-grid" id="galleryGrid">
+      <!-- Card 1 -->
+      <div class="gallery-item">
+        <div class="gallery-visual" style="background:#fef3c7;">
+          <svg width="210" height="130" viewBox="0 0 210 130">
+            <rect x="10" y="10" width="190" height="110" rx="10" fill="#78350f" stroke="#451a03" stroke-width="5"/>
+            <rect x="18" y="18" width="174" height="94" fill="#fffbeb"/>
+            <line x1="18" y1="48" x2="192" y2="48" stroke="#292524" stroke-width="6"/>
+            <g stroke="#a8a29e" stroke-width="3">
+              <line x1="45" y1="18" x2="45" y2="112"/><line x1="85" y1="18" x2="85" y2="112"/>
+              <line x1="125" y1="18" x2="125" y2="112"/><line x1="165" y1="18" x2="165" y2="112"/>
+            </g>
+            <g fill="#ea580c" stroke="#9a3412" stroke-width="1.5">
+              <ellipse cx="45" cy="30" rx="13" ry="7"/><ellipse cx="85" cy="38" rx="13" ry="7" fill="#f59e0b"/>
+              <ellipse cx="125" cy="30" rx="13" ry="7"/><ellipse cx="165" cy="38" rx="13" ry="7" fill="#f59e0b"/>
+              <ellipse cx="45" cy="62" rx="13" ry="7" fill="#f59e0b"/><ellipse cx="45" cy="98" rx="13" ry="7"/>
+              <ellipse cx="85" cy="82" rx="13" ry="7"/><ellipse cx="85" cy="98" rx="13" ry="7"/>
+              <ellipse cx="125" cy="62" rx="13" ry="7" fill="#f59e0b"/><ellipse cx="125" cy="78" rx="13" ry="7" fill="#f59e0b"/>
+              <ellipse cx="165" cy="98" rx="13" ry="7"/>
+            </g>
+          </svg>
+        </div>
+        <div class="gallery-caption">
+          <h4>معداد الطالب (13 - 17 عموداً)</h4>
+          <p>معداد خفيف وسلس الخرزات، مثالي لأيدي الأطفال والتدريب اليومي في الحصة والمنزل.</p>
+        </div>
+      </div>
+
+      <!-- Card 2 -->
+      <div class="gallery-item">
+        <div class="gallery-visual" style="background:#dbeafe;">
+          <svg width="210" height="130" viewBox="0 0 210 130">
+            <rect x="25" y="15" width="160" height="100" rx="12" fill="#1e3a8a"/>
+            <rect x="35" y="25" width="140" height="80" rx="6" fill="#eff6ff"/>
+            <text x="105" y="58" text-anchor="middle" font-size="22" font-weight="bold" fill="#1e3a8a">+24  -11</text>
+            <rect x="55" y="72" width="100" height="18" rx="9" fill="#f59e0b"/>
+            <text x="105" y="85" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">FLASH ANZAN</text>
+          </svg>
+        </div>
+        <div class="gallery-caption">
+          <h4>تدريبات الفلاش البصري</h4>
+          <p>شاشات عرض سريعة تساعد الطالب على التقاط الأرقام بعقله وتحويلها لمعداد تخيلي.</p>
+        </div>
+      </div>
+
+      <!-- Card 3 -->
+      <div class="gallery-item">
+        <div class="gallery-visual" style="background:#dcfce7;">
+          <svg width="210" height="130" viewBox="0 0 210 130">
+            <circle cx="105" cy="54" r="32" fill="#f59e0b" stroke="#b45309" stroke-width="4"/>
+            <path d="M85 82 L75 118 L105 104 L135 118 L125 82" fill="#15803d"/>
+            <text x="105" y="62" text-anchor="middle" font-size="26" font-weight="bold" fill="#fff">★</text>
+          </svg>
+        </div>
+        <div class="gallery-caption">
+          <h4>تكريم الأبطال والشهادات</h4>
+          <p>حوافز وميداليات وشهادات تقدير عند إنهاء كل مستوى لتحبيب الطفل في التفوق.</p>
+        </div>
+      </div>
+
+      <!-- Card 4 -->
+      <div class="gallery-item">
+        <div class="gallery-visual" style="background:#fce7f3;">
+          <svg width="210" height="130" viewBox="0 0 210 130">
+            <rect x="30" y="20" width="150" height="90" rx="12" fill="#831843"/>
+            <circle cx="70" cy="58" r="18" fill="#fbcfe8"/>
+            <circle cx="110" cy="58" r="18" fill="#f9a8d4"/>
+            <circle cx="145" cy="58" r="14" fill="#fde68a"/>
+            <rect x="50" y="84" width="110" height="12" rx="6" fill="#fff"/>
+          </svg>
+        </div>
+        <div class="gallery-caption">
+          <h4>حلقات تفاعلية ومسابقات</h4>
+          <p>مجموعات صغيرة تضمن متابعة كل طالب على حدة وتشجع روح المنافسة الإيجابية.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <p id="footerText">© 2026 أكاديمية الحساب الذهني (UCMAS & Soroban) — صفحة تعريفية وتدريبية للطالب وولي الأمر.</p>
+  </footer>
+
+  <!-- Teacher Customization Modal -->
+  <div class="modal-backdrop" id="teacherModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>⚙️ تخصيص بيانات المعلم</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeTeacherModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label>اسم المعلم / الأكاديمية</label>
+          <input type="text" id="editName" placeholder="مثال: أ/ محمد عبد الله" />
+        </div>
+        <div>
+          <label>التخصص / اللقب</label>
+          <input type="text" id="editTitle" placeholder="مثال: مدرب معتمد للحساب الذهني و UCMAS" />
+        </div>
+        <div>
+          <label>نظام الحصص / المكان</label>
+          <input type="text" id="editCity" placeholder="مثال: حضوري وأونلاين لجميع المراحل" />
+        </div>
+        <div>
+          <label>سنوات الخبرة</label>
+          <input type="text" id="editExp" placeholder="مثال: +7" />
+        </div>
+        <div>
+          <label>عدد الطلاب</label>
+          <input type="text" id="editStudents" placeholder="مثال: +350" />
+        </div>
+        <div>
+          <label>رقم الواتساب (بالكود الدولي بدون + مثل 2010xxxxxxxx)</label>
+          <input type="text" id="editWhatsapp" placeholder="201000000000" />
+        </div>
+        <div>
+          <label>كلمة المعلم للطالب وولي الأمر</label>
+          <textarea id="editBio" rows="3"></textarea>
+        </div>
+        <div>
+          <label>صورة المعلم (اختياري)</label>
+          <input type="file" accept="image/*" id="editAvatarFile" />
+        </div>
+        <div style="display:flex; gap:10px; margin-top:8px;">
+          <button class="btn btn-primary" style="flex:1;" onclick="saveTeacherProfile()">💾 حفظ التعديلات</button>
+          <button class="btn btn-outline" onclick="resetTeacherProfile()">استعادة الافتراضي</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ===========================
+       1. Teacher Profile & Storage
+    ============================ */
+    const DEFAULT_PROFILE = {
+      name: "أ/ محمد عبد الله",
+      title: "مدرب معتمد للحساب الذهني و UCMAS",
+      city: "حضوري وأونلاين لجميع المراحل",
+      exp: "+7",
+      students: "+350",
+      whatsapp: "201000000000",
+      bio: "أهلاً بكم أولياء الأمور وطلابي الأبطال! نقدم تدريباً عملياً متدرجاً على السوروبان واليوسي ماس لتنشيط فصي الدماغ، وتحويل العمليات الحسابية من حفظ تقليدي إلى تخيل بصري سريع وممتع.",
+      avatar: ""
+    };
+
+    let teacherProfile = JSON.parse(localStorage.getItem("ucmas_teacher_profile")) || { ...DEFAULT_PROFILE };
+
+    function renderTeacherProfile() {
+      document.getElementById("teacherNameDisplay").textContent = teacherProfile.name;
+      document.getElementById("navBrand").textContent = teacherProfile.name + " | الحساب الذهني";
+      document.getElementById("teacherTitleDisplay").textContent = teacherProfile.title;
+      document.getElementById("teacherCityDisplay").textContent = teacherProfile.city;
+      document.getElementById("statExp").textContent = teacherProfile.exp;
+      document.getElementById("statStudents").textContent = teacherProfile.students;
+      document.getElementById("teacherBioText").textContent = teacherProfile.bio;
+      document.getElementById("whatsappLink").href = `https://wa.me/${teacherProfile.whatsapp.replace(/\D/g, '')}`;
+
+      const avatarBox = document.getElementById("teacherAvatarBox");
+      if (teacherProfile.avatar) {
+        avatarBox.innerHTML = `<img src="${teacherProfile.avatar}" alt="صورة المعلم">`;
+      } else {
+        avatarBox.textContent = teacherProfile.name.trim().charAt(0) || "أ";
+      }
+    }
+
+    function openTeacherModal() {
+      document.getElementById("editName").value = teacherProfile.name;
+      document.getElementById("editTitle").value = teacherProfile.title;
+      document.getElementById("editCity").value = teacherProfile.city;
+      document.getElementById("editExp").value = teacherProfile.exp;
+      document.getElementById("editStudents").value = teacherProfile.students;
+      document.getElementById("editWhatsapp").value = teacherProfile.whatsapp;
+      document.getElementById("editBio").value = teacherProfile.bio;
+      document.getElementById("teacherModal").classList.add("open");
+    }
+
+    function closeTeacherModal() {
+      document.getElementById("teacherModal").classList.remove("open");
+    }
+
+    function saveTeacherProfile() {
+      teacherProfile.name = document.getElementById("editName").value || DEFAULT_PROFILE.name;
+      teacherProfile.title = document.getElementById("editTitle").value || DEFAULT_PROFILE.title;
+      teacherProfile.city = document.getElementById("editCity").value || DEFAULT_PROFILE.city;
+      teacherProfile.exp = document.getElementById("editExp").value || DEFAULT_PROFILE.exp;
+      teacherProfile.students = document.getElementById("editStudents").value || DEFAULT_PROFILE.students;
+      teacherProfile.whatsapp = document.getElementById("editWhatsapp").value || DEFAULT_PROFILE.whatsapp;
+      teacherProfile.bio = document.getElementById("editBio").value || DEFAULT_PROFILE.bio;
+
+      const fileInput = document.getElementById("editAvatarFile");
+      if (fileInput.files && fileInput.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          teacherProfile.avatar = e.target.result;
+          localStorage.setItem("ucmas_teacher_profile", JSON.stringify(teacherProfile));
+          renderTeacherProfile();
+          closeTeacherModal();
+        };
+        reader.readAsDataURL(fileInput.files[0]);
+      } else {
+        localStorage.setItem("ucmas_teacher_profile", JSON.stringify(teacherProfile));
+        renderTeacherProfile();
+        closeTeacherModal();
+      }
+    }
+
+    function resetTeacherProfile() {
+      teacherProfile = { ...DEFAULT_PROFILE };
+      localStorage.removeItem("ucmas_teacher_profile");
+      renderTeacherProfile();
+      closeTeacherModal();
+    }
+
+    /* ===========================
+       2. Program Tabs & Sound
+    ============================ */
+    function switchProgramTab(tabName, btn) {
+      document.querySelectorAll("#program .tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll("#program .tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + tabName).classList.add("active");
+    }
+
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundBtn").textContent = soundEnabled ? "🔊 الصوت: يعمل" : "🔇 الصوت: صامت";
+    }
+
+    function playClickSound(freq = 520) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.06);
+      } catch (e) {}
+    }
+
+    /* ===========================
+       3. Interactive Soroban Abacus
+    ============================ */
+    const ROD_NAMES = ["مليون", "مئات الآلاف", "عشرات الآلاف", "آلاف", "مئات", "عشرات", "آحاد"];
+    const ROD_COUNT = 7;
+    // State per rod from left (index 0 = Millions) to right (index 6 = Units)
+    let rodsState = Array.from({ length: ROD_COUNT }, () => ({ upper: false, lower: 0 }));
+    let abacusTarget = null;
+
+    function activeLowerTop(i) { return 6 + i * 31; }
+    function inactiveLowerTop(i) { return 41 + i * 31; }
+
+    function buildAbacus() {
+      const rodsContainer = document.getElementById("sorobanRods");
+      const labelsContainer = document.getElementById("rodLabels");
+      rodsContainer.innerHTML = "";
+      labelsContainer.innerHTML = "";
+
+      for (let r = 0; r < ROD_COUNT; r++) {
+        const rod = document.createElement("div");
+        rod.className = "rod";
+
+        const shaft = document.createElement("div");
+        shaft.className = "rod-shaft";
+        rod.appendChild(shaft);
+
+        // Upper deck (value 5)
+        const upperDeck = document.createElement("div");
+        upperDeck.className = "upper-deck";
+        const upperBead = document.createElement("div");
+        upperBead.className = "bead";
+        upperBead.id = `u-${r}`;
+        upperBead.style.top = "6px";
+        upperBead.onclick = () => toggleUpperBead(r);
+        upperDeck.appendChild(upperBead);
+        rod.appendChild(upperDeck);
+
+        // Reckoning bar
+        const bar = document.createElement("div");
+        bar.className = "reckoning-bar";
+        if (r === 6 || r === 3 || r === 0) {
+          const dot = document.createElement("div");
+          dot.className = "unit-dot";
+          bar.appendChild(dot);
+        }
+        rod.appendChild(bar);
+
+        // Lower deck (4 beads, value 1 each)
+        const lowerDeck = document.createElement("div");
+        lowerDeck.className = "lower-deck";
+        for (let i = 0; i < 4; i++) {
+          const lBead = document.createElement("div");
+          lBead.className = "bead";
+          lBead.id = `l-${r}-${i}`;
+          lBead.style.top = inactiveLowerTop(i) + "px";
+          lBead.onclick = () => toggleLowerBead(r, i);
+          lowerDeck.appendChild(lBead);
+        }
+        rod.appendChild(lowerDeck);
+        rodsContainer.appendChild(rod);
+
+        // Rod label
+        const lbl = document.createElement("div");
+        lbl.className = "rod-label";
+        lbl.innerHTML = `<strong id="rodVal-${r}">0</strong><span>${ROD_NAMES[r]}</span>`;
+        labelsContainer.appendChild(lbl);
+      }
+      updateAbacusDisplay();
+    }
+
+    function toggleUpperBead(r) {
+      rodsState[r].upper = !rodsState[r].upper;
+      playClickSound(620);
+      updateAbacusDisplay();
+    }
+
+    function toggleLowerBead(r, i) {
+      const current = rodsState[r].lower;
+      if (i < current) {
+        rodsState[r].lower = i;
+      } else {
+        rodsState[r].lower = i + 1;
+      }
+      playClickSound(480);
+      updateAbacusDisplay();
+    }
+
+    function updateAbacusDisplay() {
+      let total = 0;
+      for (let r = 0; r < ROD_COUNT; r++) {
+        const uBead = document.getElementById(`u-${r}`);
+        const isUpper = rodsState[r].upper;
+        uBead.style.top = isUpper ? "38px" : "6px";
+        uBead.classList.toggle("active", isUpper);
+
+        const lowerCount = rodsState[r].lower;
+        for (let i = 0; i < 4; i++) {
+          const lBead = document.getElementById(`l-${r}-${i}`);
+          const active = i < lowerCount;
+          lBead.style.top = (active ? activeLowerTop(i) : inactiveLowerTop(i)) + "px";
+          lBead.classList.toggle("active", active);
+        }
+
+        const digit = (isUpper ? 5 : 0) + lowerCount;
+        document.getElementById(`rodVal-${r}`).textContent = digit;
+        const power = ROD_COUNT - 1 - r;
+        total += digit * Math.pow(10, power);
+      }
+
+      document.getElementById("abacusTotal").textContent = total.toLocaleString("en-US");
+
+      if (abacusTarget !== null) {
+        const statusEl = document.getElementById("abacusChallengeStatus");
+        if (total === abacusTarget) {
+          statusEl.innerHTML = `<span style="color:#15803d;">✅ أحسنت! إجابة صحيحة</span>`;
+          playClickSound(880);
+        } else {
+          statusEl.innerHTML = "";
+        }
+      }
+    }
+
+    function resetAbacus() {
+      rodsState = Array.from({ length: ROD_COUNT }, () => ({ upper: false, lower: 0 }));
+      playClickSound(350);
+      updateAbacusDisplay();
+    }
+
+    function startAbacusChallenge() {
+      resetAbacus();
+      abacusTarget = Math.floor(Math.random() * 999) + 1;
+      document.getElementById("abacusTargetVal").textContent = abacusTarget;
+      document.getElementById("abacusChallengeBox").classList.add("show");
+      document.getElementById("abacusChallengeStatus").innerHTML = "";
+    }
+
+    /* ===========================
+       4. Speed Tests (Flash & 60s Quiz)
+    ============================ */
+    function switchTestMode(mode, btn) {
+      document.querySelectorAll("#tests .tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("test-flash").style.display = mode === "flash" ? "block" : "none";
+      document.getElementById("test-quiz").style.display = mode === "quiz" ? "block" : "none";
+    }
+
+    let flashSequence = [];
+    let flashAnswer = 0;
+    let flashTimerId = null;
+
+    function startFlashTest() {
+      clearTimeout(flashTimerId);
+      const digits = parseInt(document.getElementById("flashDigits").value, 10);
+      const ops = document.getElementById("flashOps").value;
+      const count = parseInt(document.getElementById("flashCount").value, 10);
+      const speed = parseInt(document.getElementById("flashSpeed").value, 10);
+
+      const minVal = digits === 1 ? 1 : (digits === 2 ? 10 : 100);
+      const maxVal = digits === 1 ? 9 : (digits === 2 ? 99 : 999);
+
+      flashSequence = [];
+      let runningTotal = 0;
+
+      for (let i = 0; i < count; i++) {
+        let n = Math.floor(Math.random() * (maxVal - minVal + 1)) + minVal;
+        let sign = 1;
+        if (ops === "add_sub" && i > 0 && runningTotal > minVal && Math.random() > 0.45) {
+          sign = -1;
+          // Ensure running total never drops below 0
+          if (runningTotal - n < 0) {
+            n = Math.floor(Math.random() * runningTotal) + 1;
+          }
+        }
+        runningTotal += sign * n;
+        flashSequence.push(sign * n);
+      }
+
+      flashAnswer = runningTotal;
+      document.getElementById("flashAnswerBox").classList.remove("show");
+      document.getElementById("flashResultBanner").className = "result-banner";
+      document.getElementById("flashUserAnswer").value = "";
+      document.getElementById("flashProgressBar").style.width = "0%";
+
+      const displayEl = document.getElementById("flashDisplay");
+      const statusEl = document.getElementById("flashStatusText");
+      statusEl.textContent = "ركّز على الشاشة...";
+      displayEl.className = "flash-number";
+      displayEl.textContent = "استعد!";
+
+      let step = 0;
+      function showNext() {
+        if (step >= flashSequence.length) {
+          displayEl.textContent = "؟";
+          displayEl.className = "flash-number";
+          statusEl.textContent = "انتهى العرض — ما هو الناتج النهائي؟";
+          document.getElementById("flashAnswerBox").classList.add("show");
+          document.getElementById("flashUserAnswer").focus();
+          return;
+        }
+
+        const val = flashSequence[step];
+        displayEl.textContent = "";
+        // Short blink gap so identical consecutive numbers are clearly noticed
+        flashTimerId = setTimeout(() => {
+          displayEl.textContent = (step === 0 && val > 0) ? `${val}` : (val > 0 ? `+${val}` : `${val}`);
+          displayEl.className = "flash-number " + (val >= 0 ? "plus" : "minus");
+          playClickSound(val >= 0 ? 580 : 420);
+          document.getElementById("flashProgressBar").style.width = (((step + 1) / flashSequence.length) * 100) + "%";
+          step++;
+          flashTimerId = setTimeout(showNext, speed);
+        }, 120);
+      }
+
+      flashTimerId = setTimeout(showNext, 800);
+    }
+
+    function appendDigit(d) {
+      document.getElementById("flashUserAnswer").value += d;
+    }
+
+    function clearDigit() {
+      const inp = document.getElementById("flashUserAnswer");
+      inp.value = inp.value.slice(0, -1);
+    }
+
+    function checkFlashAnswer() {
+      const userVal = parseInt(document.getElementById("flashUserAnswer").value, 10);
+      const banner = document.getElementById("flashResultBanner");
+      const seqStr = flashSequence.map((v, idx) => (idx === 0 ? v : (v > 0 ? `+${v}` : v))).join(" ");
+
+      if (userVal === flashAnswer) {
+        banner.className = "result-banner ok";
+        banner.innerHTML = `🎉 ممتاز يا بطل! الإجابة الصحيحة هي <strong>${flashAnswer}</strong> <br><small>(${seqStr})</small>`;
+        playClickSound(850);
+      } else {
+        banner.className = "result-banner bad";
+        banner.innerHTML = `حاول مرة أخرى! الإجابة الصحيحة هي <strong>${flashAnswer}</strong> <br><small>المسألة كانت: ${seqStr}</small>`;
+        playClickSound(250);
+      }
+    }
+
+    // 60s Speed Quiz
+    let quizInterval = null;
+    let quizTimeLeft = 60;
+    let quizScore = 0;
+    let quizCurrentAns = 0;
+    let quizBest = parseInt(localStorage.getItem("ucmas_quiz_best") || "0", 10);
+    document.getElementById("quizBest").textContent = quizBest;
+
+    function startSpeedQuiz() {
+      clearInterval(quizInterval);
+      quizTimeLeft = 60;
+      quizScore = 0;
+      document.getElementById("quizTimer").textContent = quizTimeLeft;
+      document.getElementById("quizScore").textContent = quizScore;
+      document.getElementById("quizResultBanner").className = "result-banner";
+      document.getElementById("quizAnswerBox").classList.add("show");
+      nextQuizQuestion();
+      document.getElementById("quizInput").focus();
+
+      quizInterval = setInterval(() => {
+        quizTimeLeft--;
+        document.getElementById("quizTimer").textContent = quizTimeLeft;
+        if (quizTimeLeft <= 0) {
+          clearInterval(quizInterval);
+          document.getElementById("quizAnswerBox").classList.remove("show");
+          document.getElementById("quizQuestion").textContent = "انتهى الوقت!";
+          if (quizScore > quizBest) {
+            quizBest = quizScore;
+            localStorage.setItem("ucmas_quiz_best", quizBest);
+            document.getElementById("quizBest").textContent = quizBest;
+          }
+          const banner = document.getElementById("quizResultBanner");
+          banner.className = "result-banner ok";
+          banner.innerHTML = `🏁 انتهى السباق! حققت <strong>${quizScore}</strong> إجابة صحيحة في الدقيقة.`;
+        }
+      }, 1000);
+    }
+
+    function nextQuizQuestion() {
+      const level = document.getElementById("quizLevel").value;
+      let a, b, c, text, ans;
+      if (level === "easy") {
+        a = Math.floor(Math.random() * 9) + 1;
+        b = Math.floor(Math.random() * 9) + 1;
+        if (a >= b && Math.random() > 0.5) {
+          text = `${a} - ${b}`;
+          ans = a - b;
+        } else {
+          text = `${a} + ${b}`;
+          ans = a + b;
+        }
+      } else if (level === "medium") {
+        a = Math.floor(Math.random() * 20) + 1;
+        b = Math.floor(Math.random() * 15) + 1;
+        c = Math.floor(Math.random() * 10) + 1;
+        text = `${a} + ${b} - ${Math.min(c, a + b)}`;
+        ans = a + b - Math.min(c, a + b);
+      } else {
+        a = Math.floor(Math.random() * 80) + 15;
+        b = Math.floor(Math.random() * 60) + 10;
+        if (a >= b && Math.random() > 0.45) {
+          text = `${a} - ${b}`;
+          ans = a - b;
+        } else {
+          text = `${a} + ${b}`;
+          ans = a + b;
+        }
+      }
+      quizCurrentAns = ans;
+      document.getElementById("quizQuestion").textContent = text;
+      document.getElementById("quizInput").value = "";
+    }
+
+    function submitQuizAnswer() {
+      if (quizTimeLeft <= 0) return;
+      const val = parseInt(document.getElementById("quizInput").value, 10);
+      if (val === quizCurrentAns) {
+        quizScore++;
+        document.getElementById("quizScore").textContent = quizScore;
+        playClickSound(760);
+      } else {
+        playClickSound(280);
+      }
+      nextQuizQuestion();
+      document.getElementById("quizInput").focus();
+    }
+
+    /* ===========================
+       5. Gallery Photo Upload
+    ============================ */
+    function addGalleryPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const grid = document.getElementById("galleryGrid");
+        const item = document.createElement("div");
+        item.className = "gallery-item";
+        item.innerHTML = `
+          <div class="gallery-visual"><img src="${e.target.result}" alt="صورة من الحصة"></div>
+          <div class="gallery-caption">
+            <h4>صورة من أنشطة الأكاديمية</h4>
+            <p>مضافة بواسطة المعلم لمشاركتها مع الطلاب وأولياء الأمور.</p>
+          </div>
+        `;
+        grid.prepend(item);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Initialize everything on load
+    renderTeacherProfile();
+    buildAbacus();
+  </script>
+</body>
+</html>
