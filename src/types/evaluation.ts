@@ -1,4 +1,4 @@
-export type AppView = 'home' | 'explain' | 'tests' | 'evaluate' | 'rewards' | 'messages' | 'owner';
+export type AppView = 'home' | 'explain' | 'tests' | 'evaluate' | 'rewards' | 'gallery' | 'messages' | 'owner';
 
 export type EvaluationKind = 'flash' | 'quiz' | 'placement' | 'soroban';
 

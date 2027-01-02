@@ -249,6 +249,11 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  #printable-certificate[data-orientation="portrait"] {
+    width: 194mm !important;
+    min-height: 270mm !important;
+    max-height: 280mm !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

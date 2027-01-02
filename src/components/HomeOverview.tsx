@@ -4,6 +4,7 @@ import {
   BookOpen,
   ClipboardCheck,
   Gift,
+  Images,
   MessageCircle,
   Sparkles,
   Zap,
@@ -139,6 +140,18 @@ export function HomeOverview({
       icon: Gift,
       iconBg: 'bg-indigo-50 text-indigo-800',
       accentText: 'text-indigo-800',
+    },
+    {
+      id: 'gallery',
+      visible: permissions.showGallery,
+      title: 'مجلة الحضور',
+      subtitle: 'صور وفيديوهات الطلاب',
+      description:
+        'تصفح شريط المجلة المصوّر الذي يضم لحظات وتدريبات الطلاب أثناء الحضور.',
+      action: 'افتح شريط المجلة',
+      icon: Images,
+      iconBg: 'bg-amber-50 text-amber-800',
+      accentText: 'text-amber-800',
     },
   ];
   const sections = allSections.filter((sec) => sec.visible);

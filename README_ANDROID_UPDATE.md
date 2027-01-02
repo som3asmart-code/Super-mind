@@ -3,12 +3,12 @@
 ## 1. معلومات الإصدار الحالي المبني فعلياً
 - **اسم التطبيق:** Super Mind
 - **Package Name:** `com.supermind.fatmaeldeep`
-- **versionCode (Gradle):** `5`
-- **versionName (Gradle):** `2.3.2`
+- **versionCode (Gradle):** `6`
+- **versionName (Gradle):** `2.4.0`
 - **نوع البناء:** Real Android Gradle Debug Build (`Capacitor 6` + `AGP 8` + `OpenJDK 17` + `Android SDK 34`)
 - **Min / Target SDK:** `22` / `34`
-- **الحجم:** `7,535,134` بايت (~7.19 MiB)
-- **SHA-256:** `6516b678a814e55b45c422e5704e3dffb200db3ab521463ee0a244ee5989057a`
+- **الحجم:** `7,276,748` بايت (~6.94 MiB)
+- **SHA-256:** `f9e80b15fe5ea02178577d7e9f6df3e17fe941535452b13dcc7e4e690eb72abf`
 - **أماكن حفظ الملف (نسختان متطابقتان تماماً):**
   - `APK_DOWNLOAD/app-debug.apk`
   - `.build-outputs/app-debug.apk`
@@ -17,7 +17,7 @@
 - **الواجهة الأمامية:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (مجمّعة داخل `dist/` ومضمّنة داخل التطبيق في `assets/public/`).
 - **الخادم (Backend):** Express (`server.ts`) مع تخزين دائم في `data/store.json`.
 - **غلاف Android:** Capacitor 6 + كود Java أصلي داخل `MainActivity.java` يربط الواجهة بواجهة `@JavascriptInterface` باسم `SuperMindNative`.
-- **ربط رقم الإصدار:** يُقرأ رقم الإصدار داخل APK مباشرة من `BuildConfig.VERSION_NAME` و `BuildConfig.VERSION_CODE` المولّدَين من إعدادات Gradle (`buildFeatures { buildConfig true }`)، ويظهر أسفل الصفحات الرئيسية بصيغة `Version 2.3.0 (3)`.
+- **ربط رقم الإصدار:** يُقرأ رقم الإصدار داخل APK مباشرة من `BuildConfig.VERSION_NAME` و `BuildConfig.VERSION_CODE` المولّدَين من إعدادات Gradle (`buildFeatures { buildConfig true }`)، ويظهر أسفل الصفحات الرئيسية بصيغة `Version 2.4.0 (6)`.
 
 ## 3. الصلاحيات المضمّنة في `AndroidManifest.xml`
 - `android.permission.INTERNET` (الاتصالات المشفّرة عبر HTTPS فقط؛ `usesCleartextTraffic="false"`)
@@ -94,7 +94,7 @@
 
 ## 8. ما تم التحقق منه داخل بيئة البناء
 - نجاح بناء الويب `npm run build` والفحص `tsc --noEmit`.
-- نجاح بناء Gradle الأصلي `./gradlew assembleDebug` وتوليد ملف APK فعلي بحجم `7,531,508` بايت.
+- نجاح بناء Gradle الأصلي `./gradlew assembleDebug` وتوليد ملف APK فعلي بحجم `7,276,748` بايت.
 - تطابق النسختين `.build-outputs/app-debug.apk` و `APK_DOWNLOAD/app-debug.apk` ببصمة SHA-256 واحدة.
 - نجاح فحص التوقيع (`apksigner verify`), وفحص الحزمة (`aapt dump badging`), وسلامة الأرشيف (`zipfile.testzip()`).
 - **تنبيه صادق:** لا يتوفر جهاز Android فعلي أو محاكي داخل بيئة البناء هذه، لذا يُرجى اختبار التثبيت الفعلي وتشغيل الإشعارات والتحديث على هاتف Android حقيقي قبل التوزيع العام.

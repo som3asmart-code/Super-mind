@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Fingerprint, Lock, LogIn, Megaphone, RefreshCw, User } from 'lucide-react';
-import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
+import { DEFAULT_LOGO_SRC } from '../constants/brand';
 import { AuthSessionUser } from '../types/exams';
 import { getInstalledNativeInfo } from '../types/native';
 import { HERO_THEME_META, SiteConfig } from '../types/platform';
 import { api, setAuthToken } from '../utils/api';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
 
-const FALLBACK_VERSION = '2.3.2';
+const FALLBACK_VERSION = '2.4.0';
 
 interface LoginWelcomeScreenProps {
   welcomeMessage?: string;
@@ -64,7 +64,7 @@ export function LoginWelcomeScreen({
   }, [nativeInfo]);
 
   const theme = HERO_THEME_META[siteConfig.heroTheme] || HERO_THEME_META.navy;
-  const activeLogo = siteConfig.logoImage && !logoFailed ? siteConfig.logoImage : missFatmaLogo;
+  const activeLogo = siteConfig.logoImage && !logoFailed ? siteConfig.logoImage : DEFAULT_LOGO_SRC;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

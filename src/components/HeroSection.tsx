@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, ClipboardCheck, MessageCircle, Zap } from 'lucide-react';
-import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
+import { DEFAULT_LOGO_SRC } from '../constants/brand';
 import { AppView } from '../types/evaluation';
 import { HERO_THEME_META, SiteConfig } from '../types/platform';
 
@@ -22,7 +22,7 @@ export function HeroSection({ siteConfig, onNavigate }: HeroSectionProps) {
   const avatarSrc =
     !imgFailed && (siteConfig.teacherAvatar || siteConfig.logoImage)
       ? siteConfig.teacherAvatar || siteConfig.logoImage
-      : missFatmaLogo;
+      : DEFAULT_LOGO_SRC;
 
   return (
     <section id="top" className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 lg:pt-10">

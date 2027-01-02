@@ -5,6 +5,7 @@ import {
   Eye,
   Fingerprint,
   Gift,
+  Images,
   KeyRound,
   LogOut,
   MessageCircle,
@@ -45,12 +46,13 @@ import { api, setAuthToken } from '../utils/api';
 import { formatTimerMMSS } from '../utils/examGenerator';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
 import { MessagesView } from './MessagesView';
+import { OwnerGalleryPanel } from './OwnerGalleryPanel';
 import { OwnerInterfaceTab } from './OwnerInterfaceTab';
 import { OwnerReleasePanel } from './OwnerReleasePanel';
 import { OwnerProgramsRewardsTab } from './OwnerProgramsRewardsTab';
 import { PasskeyManagerPanel } from './PasskeyManagerPanel';
 
-type OwnerTab = 'interface' | 'exams' | 'users' | 'permissions' | 'rewards' | 'messages' | 'results';
+type OwnerTab = 'interface' | 'exams' | 'users' | 'permissions' | 'rewards' | 'gallery' | 'messages' | 'results';
 
 interface OwnerDashboardProps {
   sessionUser: AuthSessionUser | null;
@@ -723,6 +725,7 @@ export function OwnerDashboard({
               { id: 'users', label: `المستخدمون (${users.length})`, icon: Users },
               { id: 'permissions', label: 'صلاحيات الظهور', icon: Eye },
               { id: 'rewards', label: 'البرامج والهدايا', icon: Gift },
+              { id: 'gallery', label: 'مجلة الطلاب', icon: Images },
               {
                 id: 'messages',
                 label: unreadMessages > 0 ? `رسائل الطلاب (${unreadMessages})` : 'رسائل الطلاب',
@@ -1377,6 +1380,11 @@ export function OwnerDashboard({
           onPublicDataChanged={onPublicDataChanged}
           showToast={showToast}
         />
+      )}
+
+      {/* TAB: MAGAZINE GALLERY */}
+      {activeTab === 'gallery' && (
+        <OwnerGalleryPanel onToast={showToast} onChanged={onPublicDataChanged} />
       )}
 
       {/* TAB: MESSAGES */}

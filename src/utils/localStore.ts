@@ -10,6 +10,7 @@ import {
   ChatMessage,
   DEFAULT_PERMISSIONS,
   DEFAULT_SITE_CONFIG,
+  GalleryItem,
   ProgramTrack,
   RewardItem,
   SiteConfig,
@@ -50,6 +51,7 @@ interface LocalStoreData {
   release: AppReleaseConfig;
   updateNoticeVersion: number;
   updateMessage: string;
+  gallery: GalleryItem[];
 }
 
 function makeId(prefix: string): string {
@@ -102,8 +104,8 @@ async function verifyPasswordLocal(password: string, stored: string): Promise<bo
 
 function createInitialStore(): LocalStoreData {
   const info = getInstalledNativeInfo();
-  const versionName = info?.versionName || '2.3.2';
-  const versionCode = info?.versionCode || 5;
+  const versionName = info?.versionName || '2.4.0';
+  const versionCode = info?.versionCode || 6;
   return {
     ownerHash: '',
     requireStudentLogin: true,
@@ -129,6 +131,7 @@ function createInitialStore(): LocalStoreData {
     },
     updateNoticeVersion: 0,
     updateMessage: '',
+    gallery: [],
   };
 }
 
@@ -151,6 +154,7 @@ function loadLocalStore(): LocalStoreData {
       users: Array.isArray(parsed.users) ? parsed.users : [],
       attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      gallery: Array.isArray(parsed.gallery) ? parsed.gallery : [],
     };
   } catch {
     return base;
@@ -311,10 +315,14 @@ export async function handleLocalApiRequest<T>(
     } as T;
   }
 
+  if (pathOnly === '/api/gallery' && m === 'GET') {
+    return { items: store.gallery } as T;
+  }
+
   if (pathOnly === '/api/app-version' && m === 'GET') {
     const nativeInfo = getInstalledNativeInfo();
     const versionCode = Math.max(store.release.versionCode || 1, nativeInfo?.versionCode || 1);
-    const versionName = store.release.versionName || nativeInfo?.versionName || '2.3.2';
+    const versionName = store.release.versionName || nativeInfo?.versionName || '2.4.0';
     return {
       ...store.release,
       version: `${versionName}-b${versionCode}-${store.updateNoticeVersion || 0}`,
@@ -642,6 +650,28 @@ export async function handleLocalApiRequest<T>(
       updateMessage: store.updateMessage,
       fcmConfigured: false,
     } as T;
+  }
+
+  if (pathOnly === '/api/admin/gallery' && m === 'POST') {
+    const item: GalleryItem = {
+      id: makeId('gal'),
+      title: String(body.title || '').trim(),
+      caption: String(body.caption || '').trim(),
+      mediaType: body.mediaType === 'video' ? 'video' : 'image',
+      mediaUrl: String(body.mediaUrl || '').trim(),
+      mimeType: String(body.mimeType || 'image/jpeg'),
+      dateLabel: String(body.dateLabel || new Date().toISOString().slice(0, 10)),
+      createdAt: Date.now(),
+    };
+    store.gallery.unshift(item);
+    saveLocalStore(store);
+    return { item } as T;
+  }
+  if (pathOnly.startsWith('/api/admin/gallery/') && m === 'DELETE') {
+    const id = decodeURIComponent(pathOnly.slice('/api/admin/gallery/'.length));
+    store.gallery = store.gallery.filter((g) => g.id !== id);
+    saveLocalStore(store);
+    return { ok: true } as T;
   }
 
   throw new Error('العملية غير متوفرة حالياً في الوضع المحلي.');

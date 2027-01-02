@@ -4,6 +4,7 @@ import {
   Fingerprint,
   Gift,
   Home,
+  Images,
   LogIn,
   Megaphone,
   MessageCircle,
@@ -11,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useState } from 'react';
-import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
+import { DEFAULT_LOGO_SRC } from '../constants/brand';
 import { AppView } from '../types/evaluation';
 import { AuthSessionUser } from '../types/exams';
 import {
@@ -56,6 +57,7 @@ const ALL_NAV_ITEMS: {
   { id: 'tests', label: 'الاختبارات', icon: Zap, permKey: 'showTests' },
   { id: 'evaluate', label: 'التقييم', icon: ClipboardCheck, permKey: 'showEvaluate' },
   { id: 'rewards', label: 'الهدايا', icon: Gift, permKey: 'showRewards' },
+  { id: 'gallery', label: 'المجلة', icon: Images, permKey: 'showGallery' },
   { id: 'messages', label: 'الرسائل', icon: MessageCircle },
 ];
 
@@ -76,7 +78,7 @@ export function Header({
   onNavigate,
 }: HeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
-  const activeLogo = logoImage && !logoFailed ? logoImage : missFatmaLogo;
+  const activeLogo = logoImage && !logoFailed ? logoImage : DEFAULT_LOGO_SRC;
   const theme = HERO_THEME_META[heroTheme] || HERO_THEME_META.navy;
 
   const navItems = ALL_NAV_ITEMS.filter((item) => {

@@ -13,7 +13,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
+import { DEFAULT_LOGO_SRC } from '../constants/brand';
 import {
   ABACUS_THEME_META,
   AbacusTheme,
@@ -363,7 +363,7 @@ export function OwnerInterfaceTab({
             {/* Logo uploader */}
             <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
               <img
-                src={draft.logoImage || missFatmaLogo}
+                src={draft.logoImage || DEFAULT_LOGO_SRC}
                 alt="معاينة الشعار"
                 className="h-14 w-14 shrink-0 rounded-full border-2 border-amber-400 bg-blue-950 object-cover"
               />
@@ -686,7 +686,7 @@ export function OwnerInterfaceTab({
 
           <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
             <img
-              src={draft.teacherAvatar || draft.logoImage || missFatmaLogo}
+              src={draft.teacherAvatar || draft.logoImage || DEFAULT_LOGO_SRC}
               alt="صورة المعلمة"
               className="h-14 w-14 shrink-0 rounded-full border-2 border-amber-400 bg-blue-950 object-cover"
             />

@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
+import { DEFAULT_LOGO_SRC } from '../constants/brand';
 import { AuthSessionUser, AuthStatusResponse } from '../types/exams';
 import { api, setAuthToken } from '../utils/api';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
@@ -182,7 +182,7 @@ export function OwnerAuthModal({
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2.5">
             <img
-              src={missFatmaLogo}
+              src={DEFAULT_LOGO_SRC}
               alt="شعار Miss Fatma"
               className="h-11 w-11 rounded-full border-2 border-amber-400 object-cover"
             />

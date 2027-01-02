@@ -28,6 +28,7 @@ export const PERMISSION_LABELS: {
   { key: 'showSoroban', label: 'المعداد التفاعلي (السوروبان)' },
   { key: 'showEvaluate', label: 'قسم التقييم وتحديد المستوى' },
   { key: 'showRewards', label: 'البرامج والهدايا وشهادة التقدير' },
+  { key: 'showGallery', label: 'مجلة الحضور (صور وفيديوهات الطلاب)' },
 ];
 
 export interface ProgramTrack {
@@ -234,6 +235,17 @@ export interface ChatThreadSummary {
   totalCount: number;
 }
 
+export interface GalleryItem {
+  id: string;
+  title: string;
+  caption: string;
+  mediaType: 'image' | 'video';
+  mediaUrl: string;
+  mimeType: string;
+  dateLabel: string;
+  createdAt: number;
+}
+
 export interface PublicPlatformData {
   permissions: VisibilityPermissions;
   programs: ProgramTrack[];
@@ -242,6 +254,7 @@ export interface PublicPlatformData {
   studentPoints: number;
   welcomeMessage: string;
   siteConfig: SiteConfig;
+  gallery?: GalleryItem[];
 }
 
 export interface AppReleaseConfig {

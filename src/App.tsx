@@ -1,20 +1,44 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LogOut, X } from 'lucide-react';
 import { AppUpdateBanner } from './components/AppUpdateBanner';
-import { EvaluationSection } from './components/EvaluationSection';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HomeOverview } from './components/HomeOverview';
 import { LoginWelcomeScreen } from './components/LoginWelcomeScreen';
-import { MessagesView } from './components/MessagesView';
 import { OwnerAuthModal } from './components/OwnerAuthModal';
-import { OwnerDashboard } from './components/OwnerDashboard';
 import { PasskeyManagerPanel } from './components/PasskeyManagerPanel';
 import { OfflineIndicator } from './components/PWAInstallButton';
-import { ProgramGuide } from './components/ProgramGuide';
-import { RewardsView } from './components/RewardsView';
 import { TeacherModal } from './components/TeacherModal';
-import { TestsHub } from './components/TestsHub';
+
+const EvaluationSection = lazy(() =>
+  import('./components/EvaluationSection').then((m) => ({ default: m.EvaluationSection }))
+);
+const MagazineGalleryView = lazy(() =>
+  import('./components/MagazineGalleryView').then((m) => ({ default: m.MagazineGalleryView }))
+);
+const MessagesView = lazy(() =>
+  import('./components/MessagesView').then((m) => ({ default: m.MessagesView }))
+);
+const OwnerDashboard = lazy(() =>
+  import('./components/OwnerDashboard').then((m) => ({ default: m.OwnerDashboard }))
+);
+const ProgramGuide = lazy(() =>
+  import('./components/ProgramGuide').then((m) => ({ default: m.ProgramGuide }))
+);
+const RewardsView = lazy(() =>
+  import('./components/RewardsView').then((m) => ({ default: m.RewardsView }))
+);
+const TestsHub = lazy(() =>
+  import('./components/TestsHub').then((m) => ({ default: m.TestsHub }))
+);
+
+function ViewLoader() {
+  return (
+    <div className="flex min-h-[260px] items-center justify-center p-8 text-sm font-bold text-slate-500">
+      جاري التحميل...
+    </div>
+  );
+}
 import {
   AppView,
   EVALUATION_STORAGE_KEY,
@@ -29,6 +53,7 @@ import {
   DEFAULT_SITE_CONFIG,
   CertificateRecord,
   DEFAULT_PERMISSIONS,
+  GalleryItem,
   ProgramTrack,
   RewardItem,
   SiteConfig,
@@ -73,6 +98,7 @@ export default function App() {
   const [programs, setPrograms] = useState<ProgramTrack[]>([]);
   const [rewards, setRewards] = useState<RewardItem[]>([]);
   const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [serverStudentPoints, setServerStudentPoints] = useState(0);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -98,9 +124,10 @@ export default function App() {
 
   const refreshPublicData = useCallback(async () => {
     try {
-      const [examsRes, platformRes] = await Promise.all([
+      const [examsRes, platformRes, galleryRes] = await Promise.all([
         api.getPublicExams(),
         api.getPlatformData(),
+        api.getGallery().catch(() => ({ items: [] as GalleryItem[] })),
       ]);
       setPublicExams(examsRes.exams);
       setRequireStudentLogin(examsRes.requireStudentLogin);
@@ -108,6 +135,7 @@ export default function App() {
       setPrograms(platformRes.programs);
       setRewards(platformRes.rewards);
       setCertificates(platformRes.certificates);
+      setGalleryItems(galleryRes.items || []);
       setServerStudentPoints(platformRes.studentPoints);
       if (platformRes.welcomeMessage) setWelcomeMessage(platformRes.welcomeMessage);
       if (platformRes.siteConfig) setSiteConfig(platformRes.siteConfig);
@@ -192,6 +220,8 @@ export default function App() {
     } else if (activeView === 'evaluate' && !permissions.showEvaluate) {
       setActiveView('home');
     } else if (activeView === 'rewards' && !permissions.showRewards) {
+      setActiveView('home');
+    } else if (activeView === 'gallery' && !permissions.showGallery) {
       setActiveView('home');
     }
   }, [activeView, permissions]);
@@ -343,6 +373,7 @@ export default function App() {
           />
 
           <main className="flex-1">
+            <Suspense fallback={<ViewLoader />}>
             {activeView === 'home' && (
               <HomeOverview
                 siteConfig={siteConfig}
@@ -410,6 +441,15 @@ export default function App() {
               </div>
             )}
 
+            {activeView === 'gallery' && permissions.showGallery && (
+              <div className="animate-stage-pop">
+                <MagazineGalleryView
+                  items={galleryItems}
+                  brandName={siteConfig.brandName}
+                />
+              </div>
+            )}
+
             {activeView === 'messages' && sessionUser && (
               <div className="animate-stage-pop">
                 <MessagesView
@@ -441,6 +481,7 @@ export default function App() {
                 />
               </div>
             )}
+            </Suspense>
           </main>
 
           <Footer

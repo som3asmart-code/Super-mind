@@ -15,6 +15,7 @@ import {
   ChatMessage,
   ChatThreadSummary,
   CustomHomeBlock,
+  GalleryItem,
   ProgramTrack,
   PublicPlatformData,
   RewardIconType,
@@ -506,5 +507,70 @@ export const api = {
     }>('/api/admin/broadcast-update', {
       method: 'POST',
       body: JSON.stringify({ message }),
+    }),
+
+  // Magazine Gallery (Student Attendance Photos & Videos)
+  getGallery: () => apiRequest<{ items: GalleryItem[] }>('/api/gallery'),
+  adminUploadGalleryFile: async (
+    file: File
+  ): Promise<{ mediaUrl: string; mediaType: 'image' | 'video'; mimeType: string }> => {
+    const isStandaloneApk = Boolean(
+      typeof window !== 'undefined' && getInstalledNativeInfo() && !getApiBaseUrl()
+    );
+    if (isStandaloneApk) {
+      if (file.type.startsWith('video/')) {
+        throw new Error('رفع ملفات الفيديو مباشرة يتطلب سيرفر متصل؛ داخل التطبيق بدون سيرفر يمكنك إضافة رابط فيديو https://.');
+      }
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('تعذر قراءة الصورة.'));
+        reader.readAsDataURL(file);
+      });
+      return { mediaUrl: dataUrl, mediaType: 'image', mimeType: file.type || 'image/jpeg' };
+    }
+    const headers: Record<string, string> = {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-Mime-Type': file.type || 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+    };
+    if (memoryToken) {
+      headers.Authorization = `Bearer ${memoryToken}`;
+    }
+    const res = await fetch(resolveApiUrl('/api/admin/gallery/upload'), {
+      method: 'POST',
+      headers,
+      body: file,
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      mediaUrl?: string;
+      mediaType?: 'image' | 'video';
+      mimeType?: string;
+    };
+    if (!res.ok || !data.mediaUrl) {
+      throw new Error(data.error || 'تعذر رفع الملف.');
+    }
+    return {
+      mediaUrl: data.mediaUrl,
+      mediaType: data.mediaType === 'video' ? 'video' : 'image',
+      mimeType: data.mimeType || file.type || 'image/jpeg',
+    };
+  },
+  adminCreateGalleryItem: (payload: {
+    title: string;
+    caption: string;
+    mediaType: 'image' | 'video';
+    mediaUrl: string;
+    mimeType: string;
+    dateLabel: string;
+  }) =>
+    apiRequest<{ item: GalleryItem }>('/api/admin/gallery', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteGalleryItem: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/admin/gallery/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
     }),
 };

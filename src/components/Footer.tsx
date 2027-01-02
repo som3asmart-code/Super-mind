@@ -8,7 +8,7 @@ interface FooterProps {
   footerText?: string;
 }
 
-const FALLBACK_VERSION = '2.3.2';
+const FALLBACK_VERSION = '2.4.0';
 
 export function Footer({ academyName, footerText }: FooterProps) {
   const nativeInfo = typeof window !== 'undefined' ? getInstalledNativeInfo() : null;

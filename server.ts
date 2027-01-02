@@ -28,6 +28,7 @@ import {
   type ChatThreadSummary,
   type CustomBlockAccent,
   type CustomHomeBlock,
+  type GalleryItem,
   type HeroTheme,
   type ProgramTrack,
   type RewardIconType,
@@ -87,6 +88,7 @@ interface StoreData {
   updateNoticeVersion: number;
   updateNoticeMessage: string;
   release: AppReleaseConfig;
+  gallery: GalleryItem[];
 }
 
 interface AppReleaseConfig {
@@ -418,11 +420,11 @@ const DEFAULT_WELCOME_MESSAGE =
   'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.';
 
 const DEFAULT_RELEASE_CONFIG: AppReleaseConfig = {
-  versionCode: 5,
-  versionName: '2.3.2',
+  versionCode: 6,
+  versionName: '2.4.0',
   apkDownloadUrl: '/api/app/download-apk',
   releaseNotes:
-    'تشغيل دخول المدير ولوحة التحكم بسلاسة داخل التطبيق، حذف إعدادات السيرفر من شاشة الدخول، إظهار رقم الإصدار أسفل جميع الشاشات، وتشغيل شريط التحديث عند توفر تحديث.',
+    'تحديث الشعار الرسمي الجديد، إضافة مجلة صور وفيديوهات الطلاب كشريط عرض تفاعلي، إتاحة شهادة التقدير بالعرض والطول، وتسريع فتح التطبيق.',
   publishedAt: new Date().toISOString().slice(0, 10),
   minSupportedVersionCode: 1,
   mandatory: false,
@@ -501,6 +503,7 @@ function createEmptyStore(): StoreData {
     updateNoticeVersion: 0,
     updateNoticeMessage: '',
     release: { ...DEFAULT_RELEASE_CONFIG },
+    gallery: [],
   };
 }
 
@@ -539,6 +542,7 @@ function loadStore(): StoreData {
           ? parsed.updateNoticeMessage.trim().slice(0, 200)
           : '',
       release: sanitizeReleaseConfig(DEFAULT_RELEASE_CONFIG, parsed.release),
+      gallery: Array.isArray(parsed.gallery) ? parsed.gallery : [],
     };
   } catch {
     return createEmptyStore();
@@ -1307,7 +1311,7 @@ app.get('/api/platform', (req: AuthenticatedRequest, res) => {
         showSoroban: effectivePermissions.showSoroban && ageAuto.showSoroban,
         showEvaluate: effectivePermissions.showEvaluate && ageAuto.showEvaluate,
         showRewards: effectivePermissions.showRewards && ageAuto.showRewards,
-        showGallery: false,
+        showGallery: effectivePermissions.showGallery && ageAuto.showGallery,
       };
       effectivePermissions = mergePermissions(baseWithAge, found.permissions);
       certificates = store.certificates.filter(
@@ -2250,7 +2254,7 @@ app.delete('/api/admin/custom-blocks/:id', requireOwner, (req, res) => {
   res.json({ ok: true, siteConfig: store.siteConfig });
 });
 
-const APP_BASE_VERSION = '2.3.2';
+const APP_BASE_VERSION = '2.4.0';
 const SERVER_BOOT_TS = Date.now();
 const SERVER_APK_PATH = path.resolve(process.cwd(), 'APK_DOWNLOAD', 'app-debug.apk');
 
@@ -2392,6 +2396,161 @@ app.post('/api/admin/broadcast-update', requireOwner, (req, res) => {
     ok: true,
     ...info,
   });
+});
+
+// ---- Magazine Gallery (Student Attendance Photos & Videos) ----
+const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+const ALLOWED_UPLOAD_TYPES: Record<string, { ext: string; mediaType: 'image' | 'video' }> = {
+  'image/jpeg': { ext: 'jpg', mediaType: 'image' },
+  'image/jpg': { ext: 'jpg', mediaType: 'image' },
+  'image/png': { ext: 'png', mediaType: 'image' },
+  'image/webp': { ext: 'webp', mediaType: 'image' },
+  'image/gif': { ext: 'gif', mediaType: 'image' },
+  'video/mp4': { ext: 'mp4', mediaType: 'video' },
+  'video/webm': { ext: 'webm', mediaType: 'video' },
+  'video/quicktime': { ext: 'mov', mediaType: 'video' },
+};
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
+
+app.get('/api/gallery', (_req, res) => {
+  res.json({ items: store.gallery });
+});
+
+app.get('/api/uploads/:filename', (req, res) => {
+  const filename = String(req.params.filename || '');
+  if (!/^[a-zA-Z0-9_-]+\.(jpg|png|webp|gif|mp4|webm|mov)$/.test(filename)) {
+    res.status(400).json({ error: 'اسم الملف غير صالح.' });
+    return;
+  }
+  const fullPath = path.join(UPLOADS_DIR, filename);
+  if (!fullPath.startsWith(UPLOADS_DIR + path.sep) || !fs.existsSync(fullPath)) {
+    res.status(404).json({ error: 'الملف غير موجود.' });
+    return;
+  }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.sendFile(fullPath);
+});
+
+app.post('/api/admin/gallery/upload', requireOwner, (req, res) => {
+  const rawMime = String(req.headers['x-mime-type'] || req.headers['content-type'] || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  const meta = ALLOWED_UPLOAD_TYPES[rawMime];
+  if (!meta) {
+    res.status(400).json({ error: 'نوع الملف غير مدعوم. اختر صورة (JPG/PNG/WebP) أو فيديو (MP4/WebM/MOV).' });
+    return;
+  }
+
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  const filename = `gal_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${meta.ext}`;
+  const targetPath = path.join(UPLOADS_DIR, filename);
+  let received = 0;
+  let aborted = false;
+  const ws = fs.createWriteStream(targetPath);
+
+  req.on('data', (chunk: Buffer) => {
+    if (aborted) return;
+    received += chunk.length;
+    if (received > MAX_UPLOAD_BYTES) {
+      aborted = true;
+      ws.destroy();
+      try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
+      res.status(413).json({ error: 'حجم الملف يتجاوز الحد المسموح (25 ميجابايت).' });
+      req.destroy();
+      return;
+    }
+    ws.write(chunk);
+  });
+
+  req.on('end', () => {
+    if (aborted) return;
+    ws.end(() => {
+      if (received === 0) {
+        try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
+        res.status(400).json({ error: 'الملف فارغ.' });
+        return;
+      }
+      res.status(201).json({
+        mediaUrl: `/api/uploads/${filename}`,
+        mediaType: meta.mediaType,
+        mimeType: rawMime,
+        sizeBytes: received,
+      });
+    });
+  });
+
+  req.on('error', () => {
+    if (!aborted) {
+      aborted = true;
+      ws.destroy();
+      try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
+      res.status(500).json({ error: 'فشل رفع الملف.' });
+    }
+  });
+});
+
+app.post('/api/admin/gallery', requireOwner, (req, res) => {
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 100) : '';
+  const caption = typeof req.body?.caption === 'string' ? req.body.caption.trim().slice(0, 280) : '';
+  const mediaType = req.body?.mediaType === 'video' ? 'video' : 'image';
+  const mediaUrl = typeof req.body?.mediaUrl === 'string' ? req.body.mediaUrl.trim() : '';
+  const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().slice(0, 80) : (mediaType === 'video' ? 'video/mp4' : 'image/jpeg');
+  const dateLabel =
+    typeof req.body?.dateLabel === 'string' && req.body.dateLabel.trim()
+      ? req.body.dateLabel.trim().slice(0, 30)
+      : new Date().toISOString().slice(0, 10);
+
+  if (!title) {
+    res.status(400).json({ error: 'أدخل عنواناً للقطة أو الفيديو.' });
+    return;
+  }
+  const safeUrl =
+    mediaUrl.startsWith('/api/uploads/') ||
+    /^https:\/\/[^\s]+$/i.test(mediaUrl) ||
+    /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(mediaUrl);
+  if (!safeUrl) {
+    res.status(400).json({ error: 'رابط الوسائط غير صالح. ارفع ملفاً أو أدخل رابط https:// صحيح.' });
+    return;
+  }
+
+  const item: GalleryItem = {
+    id: `gal-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    title,
+    caption,
+    mediaType,
+    mediaUrl,
+    mimeType,
+    dateLabel,
+    createdAt: Date.now(),
+  };
+  store.gallery.unshift(item);
+  saveStore(store);
+  res.status(201).json({ item });
+});
+
+app.delete('/api/admin/gallery/:id', requireOwner, (req, res) => {
+  const id = String(req.params.id || '');
+  const idx = store.gallery.findIndex((g) => g.id === id);
+  if (idx < 0) {
+    res.status(404).json({ error: 'العنصر غير موجود.' });
+    return;
+  }
+  const [removed] = store.gallery.splice(idx, 1);
+  if (removed.mediaUrl.startsWith('/api/uploads/')) {
+    const filename = removed.mediaUrl.slice('/api/uploads/'.length);
+    if (/^[a-zA-Z0-9_-]+\.(jpg|png|webp|gif|mp4|webm|mov)$/.test(filename)) {
+      try {
+        const fullPath = path.join(UPLOADS_DIR, filename);
+        if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
+      } catch {
+        // ignore missing file
+      }
+    }
+  }
+  saveStore(store);
+  res.json({ ok: true });
 });
 
 // Return JSON 404 for unknown API routes
