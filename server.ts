@@ -84,6 +84,8 @@ interface StoreData {
   passkeys: StoredPasskey[];
   attempts: ExamAttemptRecord[];
   messages: ChatMessage[];
+  updateNoticeVersion: number;
+  updateNoticeMessage: string;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -418,6 +420,8 @@ function createEmptyStore(): StoreData {
     passkeys: [],
     attempts: [],
     messages: [],
+    updateNoticeVersion: 0,
+    updateNoticeMessage: '',
   };
 }
 
@@ -447,6 +451,14 @@ function loadStore(): StoreData {
       passkeys: Array.isArray(parsed.passkeys) ? parsed.passkeys : [],
       attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      updateNoticeVersion:
+        typeof parsed.updateNoticeVersion === 'number' && Number.isFinite(parsed.updateNoticeVersion)
+          ? parsed.updateNoticeVersion
+          : 0,
+      updateNoticeMessage:
+        typeof parsed.updateNoticeMessage === 'string'
+          ? parsed.updateNoticeMessage.trim().slice(0, 200)
+          : '',
     };
   } catch {
     return createEmptyStore();
@@ -1321,10 +1333,27 @@ app.post('/api/messages', (req: AuthenticatedRequest, res) => {
     return;
   }
   const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 800) : '';
-  if (!text) {
-    res.status(400).json({ error: 'اكتب نص الرسالة أولاً.' });
+  const rawAudio = typeof req.body?.audioDataUrl === 'string' ? req.body.audioDataUrl.trim() : '';
+  const hasValidAudio =
+    Boolean(rawAudio) &&
+    rawAudio.length <= 1_200_000 &&
+    /^data:audio\/(webm|ogg|mp4|mpeg|wav|aac)(;[a-zA-Z0-9=.,+-]+)?;base64,[A-Za-z0-9+/=]+$/.test(
+      rawAudio
+    );
+
+  if (rawAudio && !hasValidAudio) {
+    res.status(400).json({ error: 'صيغة أو حجم التسجيل الصوتي غير مدعوم (الحد الأقصى 1 ميجابايت).' });
     return;
   }
+
+  if (!text && !hasValidAudio) {
+    res.status(400).json({ error: 'اكتب نص الرسالة أو سجّل رسالة صوتية أولاً.' });
+    return;
+  }
+
+  const audioDurationSec = hasValidAudio
+    ? Math.max(1, Math.min(180, Math.round(Number(req.body?.audioDurationSec) || 1)))
+    : undefined;
 
   const targetStudentId =
     user.role === 'owner'
@@ -1346,7 +1375,8 @@ app.post('/api/messages', (req: AuthenticatedRequest, res) => {
     senderRole: user.role,
     senderName:
       user.role === 'owner' ? store.siteConfig.teacherName || 'Miss Fatma Eldeep' : student.displayName,
-    text,
+    text: text || (hasValidAudio ? 'رسالة صوتية' : ''),
+    ...(hasValidAudio ? { audioDataUrl: rawAudio, audioDurationSec } : {}),
     readByOwner: user.role === 'owner',
     readByStudent: user.role === 'student',
     createdAt: Date.now(),
@@ -2123,11 +2153,10 @@ app.delete('/api/admin/custom-blocks/:id', requireOwner, (req, res) => {
   res.json({ ok: true, siteConfig: store.siteConfig });
 });
 
-const APP_BASE_VERSION = '2.1.0';
+const APP_BASE_VERSION = '2.2.0';
 const SERVER_BOOT_TS = Date.now();
 
-app.get('/api/app-version', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+function computeLiveVersionInfo() {
   let buildStamp = SERVER_BOOT_TS;
   try {
     const indexPath = path.resolve(process.cwd(), 'dist', 'index.html');
@@ -2137,10 +2166,32 @@ app.get('/api/app-version', (_req, res) => {
   } catch {
     buildStamp = SERVER_BOOT_TS;
   }
-  res.json({
-    version: `${APP_BASE_VERSION}-${buildStamp}`,
+  const noticeVer = store.updateNoticeVersion || 0;
+  return {
+    version: `${APP_BASE_VERSION}-${buildStamp}-${noticeVer}`,
     appVersion: APP_BASE_VERSION,
-    updatedAt: buildStamp,
+    updatedAt: Math.max(buildStamp, noticeVer),
+    updateMessage: store.updateNoticeMessage || '',
+  };
+}
+
+app.get('/api/app-version', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.json(computeLiveVersionInfo());
+});
+
+app.post('/api/admin/broadcast-update', requireOwner, (req, res) => {
+  const customMsg =
+    typeof req.body?.message === 'string' && req.body.message.trim()
+      ? req.body.message.trim().slice(0, 180)
+      : 'تم إطلاق تحديث جديد لبرنامج Super Mind! جاري التحديث تلقائياً.';
+  store.updateNoticeVersion = Date.now();
+  store.updateNoticeMessage = customMsg;
+  saveStore(store);
+  const info = computeLiveVersionInfo();
+  res.json({
+    ok: true,
+    ...info,
   });
 });
 

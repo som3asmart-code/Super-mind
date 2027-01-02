@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   MessageCircle,
+  Mic,
   RefreshCw,
   Send,
+  Square,
+  Trash2,
   User,
 } from 'lucide-react';
 import { AuthSessionUser } from '../types/exams';
@@ -55,9 +58,46 @@ export function MessagesView({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [mobileShowThreadList, setMobileShowThreadList] = useState(true);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [micNotice, setMicNotice] = useState('');
 
   const endRef = useRef<HTMLDivElement | null>(null);
   const prevMsgCountRef = useRef(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordStartRef = useRef<number>(0);
+  const cancelRecordingRef = useRef(false);
+
+  const stopStreamAndTimer = useCallback(() => {
+    if (recordTimerRef.current !== null) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+    setIsRecording(false);
+    setRecordSeconds(0);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cancelRecordingRef.current = true;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      stopStreamAndTimer();
+    };
+  }, [stopStreamAndTimer]);
 
   const syncUnread = useCallback(async () => {
     try {
@@ -170,6 +210,7 @@ export function MessagesView({
 
     setSending(true);
     setError('');
+    setMicNotice('');
     try {
       const res = await api.sendMessage({
         text,
@@ -184,6 +225,135 @@ export function MessagesView({
       setError(err instanceof Error ? err.message : 'تعذر إرسال الرسالة.');
     } finally {
       setSending(false);
+    }
+  };
+
+  const sendVoiceBlob = useCallback(
+    async (blob: Blob, durationSec: number) => {
+      if (isOwner && !selectedStudentId) return;
+      if (blob.size === 0) return;
+      if (blob.size > 900_000) {
+        setError('التسجيل الصوتي طويل جداً. حاول تسجيل رسالة أقصر (أقل من دقيقة).');
+        return;
+      }
+      setSending(true);
+      setError('');
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            if (typeof reader.result === 'string') resolve(reader.result);
+            else reject(new Error('تعذر قراءة التسجيل الصوتي.'));
+          };
+          reader.onerror = () => reject(new Error('تعذر قراءة التسجيل الصوتي.'));
+          reader.readAsDataURL(blob);
+        });
+        const res = await api.sendMessage({
+          text: 'رسالة صوتية',
+          audioDataUrl: dataUrl,
+          audioDurationSec: Math.max(1, durationSec),
+          ...(isOwner ? { studentId: selectedStudentId } : {}),
+        });
+        setMessages((prev) => [...prev, res.message]);
+        if (isOwner) {
+          void loadThreads();
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'تعذر إرسال الرسالة الصوتية.');
+      } finally {
+        setSending(false);
+      }
+    },
+    [isOwner, loadThreads, selectedStudentId]
+  );
+
+  const handleStartRecording = async () => {
+    if (isRecording || sending || (isOwner && !selectedStudentId)) return;
+    setError('');
+    setMicNotice('');
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setError('هذا المتصفح لا يدعم تسجيل الرسائل الصوتية. يمكنك الكتابة النصية.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      recordChunksRef.current = [];
+      cancelRecordingRef.current = false;
+      recordStartRef.current = Date.now();
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const shouldCancel = cancelRecordingRef.current;
+        const duration = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
+        const finalMime = recorder.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(recordChunksRef.current, { type: finalMime });
+        stopStreamAndTimer();
+        if (!shouldCancel && blob.size > 0) {
+          void sendVoiceBlob(blob, duration);
+        }
+      };
+
+      recorder.start();
+      setIsRecording(true);
+      setRecordSeconds(0);
+      setMicNotice('تم تفعيل الميكروفون — جاري التسجيل...');
+
+      recordTimerRef.current = window.setInterval(() => {
+        const sec = Math.floor((Date.now() - recordStartRef.current) / 1000);
+        setRecordSeconds(sec);
+        if (sec >= 60 && mediaRecorderRef.current?.state === 'recording') {
+          mediaRecorderRef.current.stop();
+        }
+      }, 500);
+    } catch (err) {
+      stopStreamAndTimer();
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setError('يرجى السماح بإذن الميكروفون من إعدادات الهاتف أو المتصفح لإرسال الرسائل الصوتية.');
+      } else if (name === 'NotFoundError') {
+        setError('لم يتم العثور على ميكروفون متصل بهذا الجهاز.');
+      } else {
+        setError('تعذر تشغيل الميكروفون الآن. تأكد من منح الإذن ثم أعد المحاولة.');
+      }
+    }
+  };
+
+  const handleStopAndSendRecording = () => {
+    setMicNotice('');
+    cancelRecordingRef.current = false;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    } else {
+      stopStreamAndTimer();
+    }
+  };
+
+  const handleCancelRecording = () => {
+    setMicNotice('');
+    cancelRecordingRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    } else {
+      stopStreamAndTimer();
     }
   };
 
@@ -423,9 +593,28 @@ export function MessagesView({
                         <span>·</span>
                         <span>{formatMsgTime(msg.createdAt)}</span>
                       </div>
-                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                        {msg.text}
-                      </p>
+                      {msg.audioDataUrl ? (
+                        <div className="space-y-1.5">
+                          <audio
+                            controls
+                            preload="metadata"
+                            src={msg.audioDataUrl}
+                            className="h-9 w-56 max-w-full"
+                          />
+                          <p
+                            className={`text-[11px] font-bold ${
+                              isMine ? 'text-white/80' : 'text-slate-500'
+                            }`}
+                          >
+                            رسالة صوتية
+                            {msg.audioDurationSec ? ` · ${msg.audioDurationSec} ث` : ''}
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                          {msg.text}
+                        </p>
+                      )}
                     </div>
                   </div>
                 );
@@ -434,35 +623,83 @@ export function MessagesView({
             <div ref={endRef} />
           </div>
 
+          {micNotice && (
+            <div className="border-t border-rose-200 bg-rose-50 px-4 py-1.5 text-center text-[11px] font-bold text-rose-700">
+              {micNotice}
+            </div>
+          )}
+
           {/* Composer */}
-          <form
-            onSubmit={handleSend}
-            className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
-          >
-            <input
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              maxLength={1000}
-              disabled={sending || (isOwner && !selectedStudentId)}
-              placeholder={
-                isOwner
-                  ? activeThread
-                    ? `اكتب رسالة إلى ${activeThread.studentName}...`
-                    : 'اختر طالباً أولاً...'
-                  : `اكتب رسالتك إلى ${siteConfig.teacherName}...`
-              }
-              className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              disabled={!draft.trim() || sending || (isOwner && !selectedStudentId)}
-              className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold text-white transition-colors disabled:opacity-50 ${theme.primaryBg} ${theme.primaryHover}`}
+          {isRecording ? (
+            <div className="flex items-center justify-between gap-2 border-t border-rose-200 bg-rose-50/80 p-3">
+              <div className="flex items-center gap-2 text-rose-700">
+                <span className="h-3 w-3 animate-pulse rounded-full bg-rose-600" />
+                <span className="text-xs font-extrabold sm:text-sm">جاري التسجيل</span>
+                <span className="font-mono text-xs font-bold tabular-nums" dir="ltr">
+                  {String(Math.floor(recordSeconds / 60)).padStart(2, '0')}:
+                  {String(recordSeconds % 60).padStart(2, '0')}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCancelRecording}
+                  aria-label="إلغاء التسجيل"
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  <Trash2 className="h-4 w-4 text-rose-600" aria-hidden="true" />
+                  <span>إلغاء</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStopAndSendRecording}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 text-xs font-extrabold text-white hover:bg-rose-700"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  <span>إرسال</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleSend}
+              className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
             >
-              <Send className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">إرسال</span>
-            </button>
-          </form>
+              <button
+                type="button"
+                disabled={sending || (isOwner && !selectedStudentId)}
+                onClick={() => void handleStartRecording()}
+                aria-label="تسجيل رسالة صوتية بالميكروفون"
+                title="تسجيل رسالة صوتية (يطلب إذن الميكروفون)"
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 transition-colors hover:border-blue-600 hover:bg-blue-50 hover:text-blue-900 disabled:opacity-50"
+              >
+                <Mic className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <input
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                maxLength={1000}
+                disabled={sending || (isOwner && !selectedStudentId)}
+                placeholder={
+                  isOwner
+                    ? activeThread
+                      ? `اكتب رسالة إلى ${activeThread.studentName}...`
+                      : 'اختر طالباً أولاً...'
+                    : `اكتب رسالتك إلى ${siteConfig.teacherName}...`
+                }
+                className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={!draft.trim() || sending || (isOwner && !selectedStudentId)}
+                className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold text-white transition-colors disabled:opacity-50 ${theme.primaryBg} ${theme.primaryHover}`}
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">إرسال</span>
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </section>

@@ -11,6 +11,7 @@ import {
   Palette,
   Pencil,
   Plus,
+  RefreshCw,
   Save,
   ShieldCheck,
   SlidersHorizontal,
@@ -97,6 +98,7 @@ export function OwnerDashboard({
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [activeTab, setActiveTab] = useState<OwnerTab>('interface');
+  const [broadcastingUpdate, setBroadcastingUpdate] = useState(false);
   const [requireStudentLogin, setRequireStudentLogin] = useState(false);
   const [welcomeMessageInput, setWelcomeMessageInput] = useState('');
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
@@ -693,11 +695,11 @@ export function OwnerDashboard({
 
       {/* Quick banner if Owner fingerprint is not activated yet */}
       {authStatus && !authStatus.ownerHasPasskey && activeTab !== 'permissions' && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">
           <div className="flex items-center gap-2">
             <Fingerprint className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
             <span>
-              بصمة المالك غير مفعّلة بعد على هذا الجهاز. فعّلها الآن من قسم «صلاحيات الظهور» (يُنصح بفتح الرابط مباشرة في المتصفح خارج نافذة المعاينة).
+              بصمة المالك غير مفعّلة بعد على هذا الجهاز. فعّلها الآن من قسم «صلاحيات الظهور».
             </span>
           </div>
           <button
@@ -709,6 +711,40 @@ export function OwnerDashboard({
           </button>
         </div>
       )}
+
+      {/* Owner one-tap update notification broadcast */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3">
+        <div className="min-w-0 text-xs font-bold text-blue-950">
+          <p className="text-sm font-extrabold">إرسال إشعار تحديث لجميع المستخدمين</p>
+          <p className="mt-0.5 text-[11px] font-semibold text-blue-800/80">
+            عند الضغط هنا ستظهر رسالة وجود تحديث مع شريط العدّ التلقائي لكل من يفتح البرنامج.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={broadcastingUpdate}
+          onClick={async () => {
+            setBroadcastingUpdate(true);
+            try {
+              const res = await api.adminBroadcastUpdate(
+                'تم إطلاق تحديث جديد لبرنامج Super Mind! جاري التحديث تلقائياً.'
+              );
+              showToast('ok', `تم إرسال إشعار التحديث (${res.appVersion}) بنجاح لجميع المستخدمين.`);
+            } catch (err) {
+              showToast('err', err instanceof Error ? err.message : 'تعذر إرسال إشعار التحديث.');
+            } finally {
+              setBroadcastingUpdate(false);
+            }
+          }}
+          className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-blue-900 px-4 text-xs font-extrabold text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+        >
+          <RefreshCw
+            className={`h-4 w-4 ${broadcastingUpdate ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          <span>{broadcastingUpdate ? 'جاري الإرسال...' : 'إرسال إشعار تحديث'}</span>
+        </button>
+      </div>
 
       {/* Tabs */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">

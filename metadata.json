@@ -1,6 +1,6 @@
 {
   "name": "أكاديمية الحساب الذهني | UCMAS & Soroban",
   "description": "منصة تعليمية تفاعلية لبرنامج اليوسي ماس والحساب الذهني: تعريف بالمعلم، شرح البرنامج لولي الأمر والطالب، معداد سوروبان تفاعلي، اختبارات الفلاش والسرعة، ومعرض الصور.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

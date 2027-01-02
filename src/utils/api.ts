@@ -351,7 +351,12 @@ export const api = {
     apiRequest<{ studentId: string; studentName: string; messages: ChatMessage[] }>(
       studentId ? `/api/messages?studentId=${encodeURIComponent(studentId)}` : '/api/messages'
     ),
-  sendMessage: (payload: { text: string; studentId?: string }) =>
+  sendMessage: (payload: {
+    text?: string;
+    studentId?: string;
+    audioDataUrl?: string;
+    audioDurationSec?: number;
+  }) =>
     apiRequest<{ message: ChatMessage }>('/api/messages', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -360,4 +365,23 @@ export const api = {
     apiRequest<{ threads: ChatThreadSummary[] }>('/api/messages/threads'),
   getUnreadMessagesCount: () =>
     apiRequest<{ unread: number }>('/api/messages/unread'),
+
+  // App version & update broadcast
+  getAppVersion: () =>
+    apiRequest<{
+      version: string;
+      appVersion: string;
+      updatedAt: number;
+      updateMessage?: string;
+    }>('/api/app-version'),
+  adminBroadcastUpdate: (message?: string) =>
+    apiRequest<{
+      ok: boolean;
+      version: string;
+      appVersion: string;
+      updateMessage: string;
+    }>('/api/admin/broadcast-update', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
 };

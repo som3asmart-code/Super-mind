@@ -14,11 +14,14 @@ declare global {
 interface VersionPayload {
   version?: string;
   appVersion?: string;
+  updateMessage?: string;
 }
 
 export function AppUpdateBanner() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [targetVersion, setTargetVersion] = useState<string | null>(null);
+  const [updateMessage, setUpdateMessage] = useState<string>('');
+  const [upToDateToast, setUpToDateToast] = useState(false);
   const [progress, setProgress] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(Math.ceil(UPDATE_DURATION_MS / 1000));
   const [applying, setApplying] = useState(false);
@@ -61,7 +64,7 @@ export function AppUpdateBanner() {
     window.location.reload();
   }, []);
 
-  const checkForServerUpdate = useCallback(async () => {
+  const checkForServerUpdate = useCallback(async (manual = false) => {
     try {
       const res = await fetch('/api/app-version', {
         cache: 'no-store',
@@ -84,23 +87,31 @@ export function AppUpdateBanner() {
         } catch {
           // Ignore storage failures
         }
+        if (manual) {
+          setUpToDateToast(true);
+          window.setTimeout(() => setUpToDateToast(false), 3000);
+        }
         return;
       }
 
       if (savedVersion !== data.version) {
         setTargetVersion(data.version);
+        setUpdateMessage(data.updateMessage || '');
         setProgress(0);
         setSecondsLeft(Math.ceil(UPDATE_DURATION_MS / 1000));
         setUpdateAvailable(true);
+      } else if (manual) {
+        setUpToDateToast(true);
+        window.setTimeout(() => setUpToDateToast(false), 3000);
       }
     } catch {
       // Offline or transient network error — skip silently
     }
   }, []);
 
-  // Check on startup, when tab regains visibility, and periodically every 3 minutes
+  // Check on startup, when tab regains visibility, on manual Footer button, and every 2 minutes
   useEffect(() => {
-    void checkForServerUpdate();
+    void checkForServerUpdate(false);
 
     const handleSwUpdate = () => {
       setProgress(0);
@@ -108,20 +119,26 @@ export function AppUpdateBanner() {
       setUpdateAvailable(true);
     };
 
+    const handleManualCheck = () => {
+      void checkForServerUpdate(true);
+    };
+
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void checkForServerUpdate();
+        void checkForServerUpdate(false);
       }
     };
 
     window.addEventListener('supermind:sw-update', handleSwUpdate);
+    window.addEventListener('supermind:check-update', handleManualCheck);
     document.addEventListener('visibilitychange', handleVisibility);
     const intervalId = window.setInterval(() => {
-      void checkForServerUpdate();
-    }, 180_000);
+      void checkForServerUpdate(false);
+    }, 120_000);
 
     return () => {
       window.removeEventListener('supermind:sw-update', handleSwUpdate);
+      window.removeEventListener('supermind:check-update', handleManualCheck);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.clearInterval(intervalId);
     };
@@ -146,7 +163,18 @@ export function AppUpdateBanner() {
     return () => window.clearInterval(timer);
   }, [applyUpdateNow, applying, targetVersion, updateAvailable]);
 
-  if (!updateAvailable) return null;
+  if (!updateAvailable) {
+    if (!upToDateToast) return null;
+    return (
+      <div
+        className="fixed inset-x-0 bottom-3 z-[90] mx-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-emerald-400/50 bg-emerald-950 px-4 py-3 text-center text-xs font-extrabold text-emerald-100 shadow-xl sm:bottom-5"
+        role="status"
+        aria-live="polite"
+      >
+        أنت تستخدم أحدث إصدار من Super Mind بالفعل ✓
+      </div>
+    );
+  }
 
   return (
     <div
@@ -169,7 +197,9 @@ export function AppUpdateBanner() {
           <p className="mt-0.5 text-xs font-semibold text-blue-100">
             {applying
               ? 'جاري تطبيق التحديث وإعادة التشغيل...'
-              : `سيتم التحديث تلقائياً خلال ${secondsLeft} ${secondsLeft === 1 ? 'ثانية' : 'ثوانٍ'}`}
+              : updateMessage
+                ? `${updateMessage} — التحديث خلال ${secondsLeft} ${secondsLeft === 1 ? 'ثانية' : 'ثوانٍ'}`
+                : `سيتم التحديث تلقائياً خلال ${secondsLeft} ${secondsLeft === 1 ? 'ثانية' : 'ثوانٍ'}`}
           </p>
         </div>
         <button

@@ -215,6 +215,8 @@ export interface ChatMessage {
   senderRole: 'owner' | 'student';
   senderName: string;
   text: string;
+  audioDataUrl?: string;
+  audioDurationSec?: number;
   readByOwner: boolean;
   readByStudent: boolean;
   createdAt: number;
