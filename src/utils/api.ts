@@ -74,8 +74,32 @@ export function resolveApiUrl(path: string): string {
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+const inFlightGet = new Map<string, Promise<unknown>>();
+const getResponseCache = new Map<string, { expiresAt: number; data: unknown }>();
+
+const GET_CACHE_TTL_MS: Record<string, number> = {
+  '/api/app-version': 60_000,
+  '/api/auth/status': 15_000,
+  '/api/exams': 10_000,
+  '/api/platform': 10_000,
+  '/api/gallery': 15_000,
+};
+
+export function invalidateApiCache(prefix?: string): void {
+  if (!prefix) {
+    getResponseCache.clear();
+    return;
+  }
+  for (const key of getResponseCache.keys()) {
+    if (key.includes(prefix)) {
+      getResponseCache.delete(key);
+    }
+  }
+}
+
 export function setAuthToken(token: string | null): void {
   memoryToken = token;
+  invalidateApiCache();
 }
 
 export function getAuthToken(): string | null {
@@ -84,8 +108,10 @@ export function getAuthToken(): string | null {
 
 async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  bypassCache = false
 ): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
   const isStandaloneApk = Boolean(
     typeof window !== 'undefined' && getInstalledNativeInfo() && !getApiBaseUrl()
   );
@@ -98,55 +124,100 @@ async function apiRequest<T>(
         parsedBody = undefined;
       }
     }
-    return handleLocalApiRequest<T>(path, options.method || 'GET', parsedBody, memoryToken);
+    return handleLocalApiRequest<T>(path, method, parsedBody, memoryToken);
   }
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...((options.headers as Record<string, string>) || {}),
+  const cacheKey = `${memoryToken ? 'auth' : 'anon'}:${path}`;
+  const ttlMs = method === 'GET' ? GET_CACHE_TTL_MS[path] : undefined;
+
+  if (method === 'GET' && !bypassCache) {
+    if (ttlMs) {
+      const cached = getResponseCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.data as T;
+      }
+    }
+    const existing = inFlightGet.get(cacheKey);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+  }
+
+  const runFetch = async (): Promise<T> => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
+    };
+
+    if (memoryToken) {
+      headers.Authorization = `Bearer ${memoryToken}`;
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(resolveApiUrl(path), {
+        ...options,
+        method,
+        headers,
+      });
+    } catch {
+      throw new Error('تعذر الاتصال بالسيرفر. تحقق من الإنترنت.');
+    }
+
+    if (res.status === 429) {
+      let msg = 'تم تجاوز عدد الطلبات المسموح به مؤقتاً. انتظر قليلاً ثم أعد المحاولة.';
+      const ct429 = res.headers.get('content-type') || '';
+      if (ct429.toLowerCase().includes('application/json')) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        if (errBody.error) msg = errBody.error;
+      }
+      throw new Error(msg);
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      if (typeof window !== 'undefined' && getInstalledNativeInfo()) {
+        let parsedBody: unknown = undefined;
+        if (typeof options.body === 'string') {
+          try {
+            parsedBody = JSON.parse(options.body);
+          } catch {
+            parsedBody = undefined;
+          }
+        }
+        return handleLocalApiRequest<T>(path, method, parsedBody, memoryToken);
+      }
+      throw new Error('تعذر استلام بيانات صالحة من السيرفر.');
+    }
+
+    let data: { error?: string } & T;
+    try {
+      data = (await res.json()) as { error?: string } & T;
+    } catch {
+      throw new Error('استجابة السيرفر غير صالحة.');
+    }
+
+    if (!res.ok) {
+      throw new Error(data.error || 'حدث خطأ أثناء الاتصال بالخادم.');
+    }
+
+    if (method === 'GET' && ttlMs) {
+      getResponseCache.set(cacheKey, { expiresAt: Date.now() + ttlMs, data });
+    } else if (method !== 'GET') {
+      invalidateApiCache();
+    }
+    return data;
   };
 
-  if (memoryToken) {
-    headers.Authorization = `Bearer ${memoryToken}`;
-  }
-
-  let res: Response;
-  try {
-    res = await fetch(resolveApiUrl(path), {
-      ...options,
-      headers,
+  if (method === 'GET' && !bypassCache) {
+    const promise = runFetch().finally(() => {
+      inFlightGet.delete(cacheKey);
     });
-  } catch {
-    throw new Error('تعذر الاتصال بالسيرفر. تحقق من الإنترنت.');
+    inFlightGet.set(cacheKey, promise);
+    return promise;
   }
 
-  const contentType = res.headers.get('content-type') || '';
-  if (!contentType.toLowerCase().includes('application/json')) {
-    if (typeof window !== 'undefined' && getInstalledNativeInfo()) {
-      let parsedBody: unknown = undefined;
-      if (typeof options.body === 'string') {
-        try {
-          parsedBody = JSON.parse(options.body);
-        } catch {
-          parsedBody = undefined;
-        }
-      }
-      return handleLocalApiRequest<T>(path, options.method || 'GET', parsedBody, memoryToken);
-    }
-    throw new Error('تعذر استلام بيانات صالحة من السيرفر.');
-  }
-
-  let data: { error?: string } & T;
-  try {
-    data = (await res.json()) as { error?: string } & T;
-  } catch {
-    throw new Error('استجابة السيرفر غير صالحة.');
-  }
-
-  if (!res.ok) {
-    throw new Error(data.error || 'حدث خطأ أثناء الاتصال بالخادم.');
-  }
-  return data;
+  return runFetch();
 }
 
 function assertAuthResponse(
@@ -477,7 +548,8 @@ export const api = {
     apiRequest<{ unread: number }>('/api/messages/unread'),
 
   // App version & centralized release management
-  getAppVersion: () => apiRequest<AppVersionResponse>('/api/app-version'),
+  getAppVersion: (forceRefresh = false) =>
+    apiRequest<AppVersionResponse>('/api/app-version', {}, forceRefresh),
   adminGetRelease: () =>
     apiRequest<{
       release: AppReleaseConfig;

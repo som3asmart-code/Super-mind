@@ -1,18 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Delete,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  KeyRound,
-  RotateCcw,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { Eye, EyeOff, Fingerprint, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { DEFAULT_LOGO_SRC } from '../constants/brand';
 import { AuthSessionUser, AuthStatusResponse } from '../types/exams';
 import { api, setAuthToken } from '../utils/api';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
+import { NumericKeypad } from './NumericKeypad';
 
 interface OwnerAuthModalProps {
   isOpen: boolean;
@@ -24,11 +16,7 @@ interface OwnerAuthModalProps {
 
 type ActiveField = 'password' | 'confirm';
 
-const NUMPAD_ROWS = [
-  ['1', '2', '3'],
-  ['4', '5', '6'],
-  ['7', '8', '9'],
-];
+const MAX_PIN_LENGTH = 12;
 
 export function OwnerAuthModal({
   isOpen,
@@ -52,9 +40,9 @@ export function OwnerAuthModal({
       if (busy) return;
       setError('');
       if (activeField === 'confirm' && needsSetup) {
-        setConfirmPassword((prev) => prev + ch);
+        setConfirmPassword((prev) => (prev.length >= MAX_PIN_LENGTH ? prev : prev + ch));
       } else {
-        setPassword((prev) => prev + ch);
+        setPassword((prev) => (prev.length >= MAX_PIN_LENGTH ? prev : prev + ch));
       }
     },
     [activeField, busy, needsSetup],
@@ -88,7 +76,7 @@ export function OwnerAuthModal({
       return;
     }
     if (needsSetup && password.length < 6) {
-      setError('كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.');
+      setError('كلمة المرور يجب أن تكون 6 أرقام على الأقل.');
       return;
     }
     if (needsSetup && password !== confirmPassword) {
@@ -131,6 +119,9 @@ export function OwnerAuthModal({
       } else if (e.key === 'Backspace') {
         e.preventDefault();
         handleBackspace();
+      } else if (e.key === 'Delete') {
+        e.preventDefault();
+        handleClear();
       } else if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         appendChar(e.key);
@@ -138,7 +129,7 @@ export function OwnerAuthModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [appendChar, handleBackspace, isOpen, onClose, submitCredentials]);
+  }, [appendChar, handleBackspace, handleClear, isOpen, onClose, submitCredentials]);
 
   if (!isOpen) return null;
 
@@ -149,10 +140,7 @@ export function OwnerAuthModal({
 
   const handleFingerprint = async () => {
     setError('');
-    if (!hasPasskey) {
-      setError('لم يتم تفعيل بصمة المالك بعد. ادخل بكلمة المرور أولاً ثم فعّلها من لوحة المالك.');
-      return;
-    }
+    if (!hasPasskey) return;
     setBusy(true);
     try {
       const user = await loginWithPasskey('owner');
@@ -165,12 +153,46 @@ export function OwnerAuthModal({
     }
   };
 
-  const numKeyClass =
-    'flex min-h-12 flex-1 cursor-pointer select-none touch-manipulation items-center justify-center rounded-xl border border-slate-200 bg-white font-mono text-xl font-extrabold text-slate-900 shadow-xs transition-colors hover:bg-blue-50 active:scale-95 active:bg-blue-100 disabled:opacity-50';
+  const renderPinDisplay = (value: string, field: ActiveField, placeholder: string) => {
+    const active = activeField === field;
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        onClick={() => setActiveField(field)}
+        dir="ltr"
+        className={`flex min-h-12 w-full cursor-pointer select-none items-center justify-center rounded-2xl border-2 px-4 transition-colors ${
+          active
+            ? 'border-blue-800 bg-blue-50/50 ring-2 ring-blue-100'
+            : 'border-slate-200 bg-slate-50'
+        }`}
+      >
+        {value.length === 0 ? (
+          <span className="font-sans text-xs font-semibold text-slate-400" dir="rtl">
+            {placeholder}
+          </span>
+        ) : showPassword ? (
+          <span className="font-mono text-2xl font-extrabold tracking-[0.28em] text-slate-900">
+            {value}
+          </span>
+        ) : (
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {value.split('').map((_, idx) => (
+              <span
+                key={idx}
+                className="h-3.5 w-3.5 rounded-full bg-blue-950 shadow-xs"
+                aria-hidden="true"
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-2.5 sm:p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="owner-auth-title"
@@ -178,17 +200,17 @@ export function OwnerAuthModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="max-h-[95dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xl">
-        <div className="flex items-start justify-between">
+      <div className="max-h-[96dvh] w-full max-w-[360px] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <img
               src={DEFAULT_LOGO_SRC}
               alt="شعار Miss Fatma"
-              className="h-11 w-11 rounded-full border-2 border-amber-400 object-cover"
+              className="h-11 w-11 rounded-full border-2 border-amber-400 bg-blue-950 object-cover"
             />
             <div>
-              <h2 id="owner-auth-title" className="text-base sm:text-lg font-extrabold text-slate-900">
-                {needsSetup ? 'إعداد كلمة مرور المالك' : 'دخول المالك'}
+              <h2 id="owner-auth-title" className="text-base font-extrabold text-slate-900 sm:text-lg">
+                {needsSetup ? 'إعداد كلمة مرور المالك' : 'دخول مدير النظام'}
               </h2>
               <p className="text-[11px] font-semibold text-slate-500">Super Mind · Miss Fatma</p>
             </div>
@@ -197,135 +219,49 @@ export function OwnerAuthModal({
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-3.5 space-y-2.5">
+        <form onSubmit={handleSubmit} className="mt-3.5 space-y-3">
           <div>
-            <div className="mb-1 flex items-center justify-between">
-              <label htmlFor="owner-modal-pass" className="text-xs font-bold text-slate-700">
-                كلمة مرور المالك
-              </label>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">
+                الرقم السري {password.length > 0 ? `(${password.length})` : ''}
+              </span>
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                aria-label={showPassword ? 'إخفاء الأرقام' : 'إظهار الأرقام'}
               >
                 {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 <span>{showPassword ? 'إخفاء' : 'إظهار'}</span>
               </button>
             </div>
-            <input
-              id="owner-modal-pass"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="off"
-              inputMode="none"
-              readOnly
-              value={password}
-              onClick={() => setActiveField('password')}
-              onFocus={(e) => {
-                setActiveField('password');
-                e.currentTarget.blur();
-              }}
-              dir="ltr"
-              placeholder="استخدم لوحة المفاتيح بالأسفل"
-              className={`min-h-10 w-full cursor-pointer rounded-xl border px-3 font-mono text-sm tracking-wider text-slate-900 placeholder:font-sans placeholder:text-xs placeholder:tracking-normal ${
-                activeField === 'password'
-                  ? 'border-blue-700 bg-blue-50/40 ring-2 ring-blue-100'
-                  : 'border-slate-300 bg-slate-50'
-              }`}
-            />
+            {renderPinDisplay(password, 'password', 'اضغط الأرقام بالأسفل')}
           </div>
 
           {needsSetup && (
             <div>
-              <label
-                htmlFor="owner-modal-pass-confirm"
-                className="mb-1 block text-xs font-bold text-slate-700"
-              >
-                تأكيد كلمة المرور
-              </label>
-              <input
-                id="owner-modal-pass-confirm"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="off"
-                inputMode="none"
-                readOnly
-                value={confirmPassword}
-                onClick={() => setActiveField('confirm')}
-                onFocus={(e) => {
-                  setActiveField('confirm');
-                  e.currentTarget.blur();
-                }}
-                dir="ltr"
-                placeholder="أعد كتابة كلمة المرور"
-                className={`min-h-10 w-full cursor-pointer rounded-xl border px-3 font-mono text-sm tracking-wider text-slate-900 placeholder:font-sans placeholder:text-xs placeholder:tracking-normal ${
-                  activeField === 'confirm'
-                    ? 'border-blue-700 bg-blue-50/40 ring-2 ring-blue-100'
-                    : 'border-slate-300 bg-slate-50'
-                }`}
-              />
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                تأكيد الرقم السري
+              </span>
+              {renderPinDisplay(confirmPassword, 'confirm', 'أعد إدخال نفس الأرقام')}
             </div>
           )}
 
-          {/* Simple numeric keypad (prevents native mobile keyboard from opening) */}
-          <div
-            className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-2.5"
-            dir="ltr"
-            aria-label="لوحة أرقام البرنامج"
-          >
-            {NUMPAD_ROWS.map((row) => (
-              <div key={row.join('')} className="flex gap-1.5">
-                {row.map((digit) => (
-                  <button
-                    key={digit}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => appendChar(digit)}
-                    className={numKeyClass}
-                  >
-                    {digit}
-                  </button>
-                ))}
-              </div>
-            ))}
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleClear}
-                aria-label="مسح الكل"
-                className="flex min-h-12 flex-1 cursor-pointer select-none touch-manipulation items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-200 text-xs font-extrabold text-slate-700 transition-colors hover:bg-slate-300 active:scale-95 disabled:opacity-50"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>مسح</span>
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => appendChar('0')}
-                className={numKeyClass}
-              >
-                0
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleBackspace}
-                aria-label="حذف آخر رقم"
-                className="flex min-h-12 flex-1 cursor-pointer select-none touch-manipulation items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-100 active:scale-95 disabled:opacity-50"
-              >
-                <Delete className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
+          <NumericKeypad
+            disabled={busy}
+            onDigit={appendChar}
+            onBackspace={handleBackspace}
+            onClear={handleClear}
+          />
 
           {error && (
-            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-relaxed text-rose-700">
+            <p className="rounded-xl bg-rose-50 px-3 py-2 text-center text-xs font-bold leading-relaxed text-rose-700">
               {error}
             </p>
           )}
@@ -333,28 +269,21 @@ export function OwnerAuthModal({
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 text-sm font-bold text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-blue-900 px-4 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-blue-800 active:scale-[0.99] disabled:opacity-60"
           >
             {needsSetup ? <ShieldCheck className="h-4 w-4" /> : <KeyRound className="h-4 w-4" />}
             {busy ? 'جاري التحقق...' : needsSetup ? 'حفظ ودخول المالك' : 'دخول المالك'}
           </button>
 
-          {!needsSetup && (
+          {!needsSetup && hasPasskey && (
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleFingerprint()}
-              className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors disabled:opacity-60 ${
-                hasPasskey
-                  ? 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-              }`}
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
             >
-              <Fingerprint
-                className={`h-5 w-5 ${hasPasskey ? 'text-amber-700' : 'text-slate-400'}`}
-                aria-hidden="true"
-              />
-              <span>{hasPasskey ? 'الدخول ببصمة المالك' : 'البصمة غير مفعّلة بعد'}</span>
+              <Fingerprint className="h-5 w-5 text-amber-700" aria-hidden="true" />
+              <span>الدخول ببصمة المالك</span>
             </button>
           )}
         </form>

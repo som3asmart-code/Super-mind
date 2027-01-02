@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  EyeOff,
   Fingerprint,
   Gift,
   Images,
@@ -46,6 +47,7 @@ import { api, setAuthToken } from '../utils/api';
 import { formatTimerMMSS } from '../utils/examGenerator';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
 import { MessagesView } from './MessagesView';
+import { NumericKeypad } from './NumericKeypad';
 import { OwnerGalleryPanel } from './OwnerGalleryPanel';
 import { OwnerInterfaceTab } from './OwnerInterfaceTab';
 import { OwnerReleasePanel } from './OwnerReleasePanel';
@@ -96,6 +98,8 @@ export function OwnerDashboard({
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [activeAuthField, setActiveAuthField] = useState<'password' | 'confirm'>('password');
+  const [showAuthPass, setShowAuthPass] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
@@ -157,23 +161,18 @@ export function OwnerDashboard({
 
   const loadAdminData = useCallback(async () => {
     try {
-      const [
-        settingsRes,
-        examsRes,
-        usersRes,
-        attemptsRes,
-        permsRes,
-        progsRes,
-        rewsRes,
-        certsRes,
-        siteRes,
-      ] = await Promise.all([
+      // Load in gentle groups of 3 to avoid burst rate limits on preview proxies
+      const [settingsRes, examsRes, usersRes] = await Promise.all([
         api.adminGetSettings(),
         api.adminGetExams(),
         api.adminGetUsers(),
+      ]);
+      const [attemptsRes, permsRes, progsRes] = await Promise.all([
         api.adminGetAttempts(),
         api.adminGetPermissions(),
         api.adminGetPrograms(),
+      ]);
+      const [rewsRes, certsRes, siteRes] = await Promise.all([
         api.adminGetRewards(),
         api.adminGetCertificates(),
         api.adminGetSiteConfig(),
@@ -208,6 +207,42 @@ export function OwnerDashboard({
   }, [isOwner, loadAdminData]);
 
   useEffect(() => {
+    if (isOwner) return;
+    const needsSetup = Boolean(authStatus && !authStatus.ownerConfigured);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || authSubmitting) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setAuthError('');
+        if (needsSetup && activeAuthField === 'confirm') {
+          setConfirmPasswordInput((prev) => (prev.length >= 12 ? prev : prev + e.key));
+        } else {
+          setPasswordInput((prev) => (prev.length >= 12 ? prev : prev + e.key));
+        }
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        setAuthError('');
+        if (needsSetup && activeAuthField === 'confirm') {
+          setConfirmPasswordInput((prev) => prev.slice(0, -1));
+        } else {
+          setPasswordInput((prev) => prev.slice(0, -1));
+        }
+      } else if (e.key === 'Delete') {
+        e.preventDefault();
+        setAuthError('');
+        if (needsSetup && activeAuthField === 'confirm') {
+          setConfirmPasswordInput('');
+        } else {
+          setPasswordInput('');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeAuthField, authStatus, authSubmitting, isOwner]);
+
+  useEffect(() => {
     if (externalSiteConfig) {
       setSiteConfig(externalSiteConfig);
     }
@@ -224,6 +259,16 @@ export function OwnerDashboard({
     e.preventDefault();
     setAuthError('');
     if (!authStatus) return;
+
+    if (!passwordInput) {
+      setAuthError('أدخل الرقم السري للمالك.');
+      return;
+    }
+
+    if (!authStatus.ownerConfigured && passwordInput.length < 6) {
+      setAuthError('الرقم السري يجب أن يكون 6 أرقام على الأقل.');
+      return;
+    }
 
     if (!authStatus.ownerConfigured && passwordInput !== confirmPasswordInput) {
       setAuthError('كلمتا المرور غير متطابقتين.');
@@ -492,81 +537,135 @@ export function OwnerDashboard({
   // First-run setup OR login screen for Owner
   if (!isOwner) {
     const needsSetup = Boolean(authStatus && !authStatus.ownerConfigured);
+    const hasPasskey = Boolean(authStatus?.ownerHasPasskey);
+    const maxLen = 12;
+
+    const appendAuthDigit = (d: string) => {
+      if (authSubmitting) return;
+      setAuthError('');
+      if (needsSetup && activeAuthField === 'confirm') {
+        setConfirmPasswordInput((prev) => (prev.length >= maxLen ? prev : prev + d));
+      } else {
+        setPasswordInput((prev) => (prev.length >= maxLen ? prev : prev + d));
+      }
+    };
+    const backspaceAuthDigit = () => {
+      if (authSubmitting) return;
+      setAuthError('');
+      if (needsSetup && activeAuthField === 'confirm') {
+        setConfirmPasswordInput((prev) => prev.slice(0, -1));
+      } else {
+        setPasswordInput((prev) => prev.slice(0, -1));
+      }
+    };
+    const clearAuthDigits = () => {
+      if (authSubmitting) return;
+      setAuthError('');
+      if (needsSetup && activeAuthField === 'confirm') {
+        setConfirmPasswordInput('');
+      } else {
+        setPasswordInput('');
+      }
+    };
+
+    const renderPinBox = (value: string, field: 'password' | 'confirm', placeholder: string) => (
+      <div
+        role="status"
+        aria-live="polite"
+        onClick={() => setActiveAuthField(field)}
+        dir="ltr"
+        className={`flex min-h-12 w-full cursor-pointer select-none items-center justify-center rounded-2xl border-2 px-4 transition-colors ${
+          activeAuthField === field
+            ? 'border-blue-800 bg-blue-50/50 ring-2 ring-blue-100'
+            : 'border-slate-200 bg-slate-50'
+        }`}
+      >
+        {value.length === 0 ? (
+          <span className="font-sans text-xs font-semibold text-slate-400" dir="rtl">
+            {placeholder}
+          </span>
+        ) : showAuthPass ? (
+          <span className="font-mono text-2xl font-extrabold tracking-[0.28em] text-slate-900">
+            {value}
+          </span>
+        ) : (
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {value.split('').map((_, idx) => (
+              <span
+                key={idx}
+                className="h-3.5 w-3.5 rounded-full bg-blue-950 shadow-xs"
+                aria-hidden="true"
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+
     return (
-      <section className="mx-auto max-w-md px-4 py-12 sm:py-16">
+      <section className="mx-auto max-w-[380px] px-4 py-8 sm:py-12">
         <form
           onSubmit={handleOwnerAuth}
-          className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+          className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
         >
-          <div className="mb-6 text-center">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-900 text-white">
-              <ShieldCheck className="h-7 w-7" aria-hidden="true" />
+          <div className="mb-4 text-center">
+            <div className="mx-auto mb-2.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-900 text-white">
+              <ShieldCheck className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h1 className="text-2xl font-extrabold text-slate-900">
-              {needsSetup ? 'إعداد كلمة مرور المالك' : 'دخول المالك'}
+            <h1 className="text-xl font-extrabold text-slate-900">
+              {needsSetup ? 'إعداد كلمة مرور المالك' : 'دخول مدير النظام'}
             </h1>
             {needsSetup && (
-              <p className="mt-1.5 text-xs text-slate-600">
-                قم بإنشاء كلمة مرور المالك لإدارة الاختبارات والمستخدمين.
+              <p className="mt-1 text-xs text-slate-600">
+                قم بإنشاء الرقم السري للمالك لإدارة الاختبارات والمستخدمين.
               </p>
             )}
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div>
-              <label
-                htmlFor="owner-pass"
-                className="mb-1.5 block text-xs font-bold text-slate-700"
-              >
-                كلمة المرور
-              </label>
-              <input
-                id="owner-pass"
-                type="password"
-                autoComplete={needsSetup ? 'new-password' : 'current-password'}
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                dir="ltr"
-                minLength={needsSetup ? 6 : 1}
-                required
-                placeholder="••••••"
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 font-mono text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
-              />
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-700">
+                  الرقم السري {passwordInput.length > 0 ? `(${passwordInput.length})` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAuthPass((prev) => !prev)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                >
+                  {showAuthPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  <span>{showAuthPass ? 'إخفاء' : 'إظهار'}</span>
+                </button>
+              </div>
+              {renderPinBox(passwordInput, 'password', 'اضغط الأرقام بالأسفل')}
             </div>
 
             {needsSetup && (
               <div>
-                <label
-                  htmlFor="owner-pass-confirm"
-                  className="mb-1.5 block text-xs font-bold text-slate-700"
-                >
-                  تأكيد كلمة المرور
-                </label>
-                <input
-                  id="owner-pass-confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPasswordInput}
-                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                  dir="ltr"
-                  minLength={6}
-                  required
-                  placeholder="••••••"
-                  className="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 font-mono text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
-                />
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  تأكيد الرقم السري
+                </span>
+                {renderPinBox(confirmPasswordInput, 'confirm', 'أعد إدخال نفس الأرقام')}
               </div>
             )}
 
+            <NumericKeypad
+              disabled={authSubmitting}
+              onDigit={appendAuthDigit}
+              onBackspace={backspaceAuthDigit}
+              onClear={clearAuthDigits}
+            />
+
             {authError && (
-              <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+              <p className="rounded-xl bg-rose-50 px-3 py-2 text-center text-xs font-bold text-rose-700">
                 {authError}
               </p>
             )}
 
             <button
               type="submit"
-              disabled={authSubmitting}
-              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 text-sm font-bold text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+              disabled={authSubmitting || !passwordInput}
+              className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-blue-900 px-4 text-sm font-extrabold text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
             >
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               {authSubmitting
@@ -576,12 +675,12 @@ export function OwnerDashboard({
                   : 'دخول لوحة المالك'}
             </button>
 
-            {!needsSetup && (
+            {!needsSetup && hasPasskey && (
               <button
                 type="button"
                 disabled={authSubmitting}
                 onClick={() => void handleOwnerFingerprintLogin()}
-                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
               >
                 <Fingerprint className="h-5 w-5 text-amber-700" aria-hidden="true" />
                 الدخول ببصمة المالك

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Download, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { AppVersionResponse } from '../types/platform';
 import { getInstalledNativeInfo } from '../types/native';
@@ -41,10 +41,17 @@ export function AppUpdateBanner() {
     window.setTimeout(() => setToast(null), 4000);
   }, []);
 
+  const lastAutoCheckRef = useRef<number>(0);
+
   const checkForUpdate = useCallback(
     async (manual = false) => {
+      if (!manual) {
+        const now = Date.now();
+        if (now - lastAutoCheckRef.current < 60_000) return;
+        lastAutoCheckRef.current = now;
+      }
       try {
-        const data = await api.getAppVersion();
+        const data = await api.getAppVersion(manual);
         if (!data || !data.version) return;
         setRelease(data);
 
@@ -164,7 +171,11 @@ export function AppUpdateBanner() {
     window.addEventListener('supermind:sw-update', handleSwUpdate);
     window.addEventListener('supermind:apk-progress', handleApkProgress);
     document.addEventListener('visibilitychange', handleVisibility);
-    const timer = window.setInterval(() => void checkForUpdate(false), 180_000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkForUpdate(false);
+      }
+    }, 300_000);
 
     return () => {
       window.removeEventListener('supermind:check-update', handleManualCheck);

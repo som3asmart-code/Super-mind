@@ -179,10 +179,11 @@ export function MessagesView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOwner, selectedStudentId]);
 
-  // Lightweight polling every 12 seconds while chat is open
+  // Lightweight polling every 15 seconds while chat is visible
   useEffect(() => {
     if (!sessionUser) return;
     const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       if (isOwner) {
         void loadThreads();
         if (selectedStudentId) {
@@ -191,7 +192,7 @@ export function MessagesView({
       } else {
         void loadMessages(undefined, false);
       }
-    }, 12000);
+    }, 15_000);
     return () => window.clearInterval(timer);
   }, [sessionUser, isOwner, selectedStudentId, loadThreads, loadMessages]);
 

@@ -144,10 +144,11 @@ export default function App() {
     }
   }, []);
 
+  const sessionKey = sessionUser ? `${sessionUser.role}:${sessionUser.id}` : 'anon';
   useEffect(() => {
     void refreshAuthStatus();
     void refreshPublicData();
-  }, [refreshAuthStatus, refreshPublicData, sessionUser]);
+  }, [refreshAuthStatus, refreshPublicData, sessionKey]);
 
   // Poll unread messages badge when logged in
   useEffect(() => {
@@ -157,6 +158,7 @@ export default function App() {
     }
     let active = true;
     const checkUnread = async () => {
+      if (document.visibilityState !== 'visible') return;
       try {
         const res = await api.getUnreadMessagesCount();
         if (active) setUnreadMessages(res.unread);
@@ -165,7 +167,7 @@ export default function App() {
       }
     };
     void checkUnread();
-    const timer = window.setInterval(() => void checkUnread(), 15000);
+    const timer = window.setInterval(() => void checkUnread(), 30_000);
     return () => {
       active = false;
       window.clearInterval(timer);
