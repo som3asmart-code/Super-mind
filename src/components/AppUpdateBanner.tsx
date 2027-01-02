@@ -51,6 +51,15 @@ export function AppUpdateBanner() {
         lastAutoCheckRef.current = now;
       }
       try {
+        if (nativeInfo && !getApiBaseUrl()) {
+          if (manual) {
+            showToast(
+              'err',
+              'لم يتم ضبط رابط سيرفر AI Studio العام. افتح إدارة الإصدار وأدخل رابط HTTPS.'
+            );
+          }
+          return;
+        }
         const data = await api.getAppVersion(manual);
         if (!data || !data.version) return;
         setRelease(data);

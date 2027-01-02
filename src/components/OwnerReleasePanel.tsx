@@ -7,7 +7,12 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { AppReleaseConfig } from '../types/platform';
-import { api } from '../utils/api';
+import {
+  api,
+  getApiBaseUrl,
+  invalidateApiCache,
+  setApiBaseUrl,
+} from '../utils/api';
 
 interface OwnerReleasePanelProps {
   onToast: (type: 'ok' | 'err', text: string) => void;
@@ -18,6 +23,7 @@ export function OwnerReleasePanel({ onToast }: OwnerReleasePanelProps) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [broadcasting, setBroadcasting] = useState(false);
+  const [apiBaseUrl, setApiBaseUrlState] = useState(() => getApiBaseUrl());
 
   const [release, setRelease] = useState<AppReleaseConfig>({
     versionCode: 3,
@@ -57,7 +63,10 @@ export function OwnerReleasePanel({ onToast }: OwnerReleasePanelProps) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    const previousApiBaseUrl = getApiBaseUrl();
     try {
+      setApiBaseUrl(apiBaseUrl);
+      invalidateApiCache();
       const res = await api.adminUpdateRelease({
         ...release,
         versionCode: Math.max(1, Math.floor(Number(release.versionCode) || 1)),
@@ -73,6 +82,8 @@ export function OwnerReleasePanel({ onToast }: OwnerReleasePanelProps) {
       setFcmConfigured(res.fcmConfigured);
       onToast('ok', `تم حفظ إعدادات الإصدار ${res.release.versionName} (${res.release.versionCode}) بنجاح.`);
     } catch (err) {
+      setApiBaseUrl(previousApiBaseUrl);
+      invalidateApiCache();
       onToast('err', err instanceof Error ? err.message : 'تعذر حفظ إعدادات الإصدار.');
     } finally {
       setSaving(false);
@@ -164,6 +175,23 @@ export function OwnerReleasePanel({ onToast }: OwnerReleasePanelProps) {
                 ? 'Firebase Cloud Messaging: متصل'
                 : 'FCM غير متصل بعد (أضف google-services.json و FIREBASE_SERVICE_ACCOUNT_JSON)'}
             </span>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">
+              رابط سيرفر AI Studio العام (HTTPS)
+            </label>
+            <input
+              type="url"
+              dir="ltr"
+              value={apiBaseUrl}
+              onChange={(e) => setApiBaseUrlState(e.target.value)}
+              placeholder="https://your-app-domain.example"
+              className="min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs"
+            />
+            <p className="mt-1 text-[10px] font-semibold text-slate-500">
+              احفظه هنا ليعرف إصدار APK أين توجد واجهة /api/app-version وملف APK. يجب أن يبدأ بـ https:// ولا ينتهي بـ /.
+            </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">

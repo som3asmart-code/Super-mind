@@ -127,7 +127,7 @@ async function apiRequest<T>(
     return handleLocalApiRequest<T>(path, method, parsedBody, memoryToken);
   }
 
-  const cacheKey = `${memoryToken ? 'auth' : 'anon'}:${path}`;
+  const cacheKey = `${getApiBaseUrl() || 'same-origin'}:${memoryToken ? 'auth' : 'anon'}:${path}`;
   const ttlMs = method === 'GET' ? GET_CACHE_TTL_MS[path] : undefined;
 
   if (method === 'GET' && !bypassCache) {
