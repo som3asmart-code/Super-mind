@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, Download, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { AppVersionResponse } from '../types/platform';
 import { getInstalledNativeInfo } from '../types/native';
+import { resolveApiUrl } from '../utils/api';
 
 const VERSION_STORAGE_KEY = 'supermind_app_version_v1';
 const DISMISSED_CODE_KEY = 'supermind_dismissed_update_code_v1';
@@ -43,12 +44,12 @@ export function AppUpdateBanner() {
   const checkForUpdate = useCallback(
     async (manual = false) => {
       try {
-        const res = await fetch('/api/app-version', {
+        const res = await fetch(resolveApiUrl('/api/app-version'), {
           cache: 'no-store',
           headers: { 'Cache-Control': 'no-cache' },
         });
-        if (!res.ok) {
-          if (manual) showToast('err', 'تعذر الاتصال بالسيرفر لفحص التحديثات.');
+        if (!res.ok || !(res.headers.get('content-type') || '').includes('application/json')) {
+          if (manual) showToast('err', 'السيرفر غير متصل أو يحتاج ضبط رابط HTTPS للمزامنة.');
           return;
         }
         const data = (await res.json()) as AppVersionResponse;
@@ -191,9 +192,12 @@ export function AppUpdateBanner() {
       const rawUrl = release.apkDownloadUrl?.trim() || '';
       const resolvedUrl =
         rawUrl === '/api/app/download-apk'
-          ? `${window.location.origin}/api/app/download-apk`
+          ? resolveApiUrl('/api/app/download-apk')
           : rawUrl;
-      if (!resolvedUrl || !/^https:\/\//i.test(resolvedUrl)) {
+      const finalUrl = resolvedUrl.startsWith('/')
+        ? `${window.location.origin}${resolvedUrl}`
+        : resolvedUrl;
+      if (!finalUrl || !/^https:\/\//i.test(finalUrl)) {
         setErrorText('لا يوجد رابط HTTPS صالح لتنزيل ملف APK حالياً.');
         return;
       }
@@ -201,7 +205,7 @@ export function AppUpdateBanner() {
       setProgress(0);
       setStatusText('بدء تنزيل التحديث...');
       window.SuperMindNative.downloadAndInstallApk(
-        resolvedUrl,
+        finalUrl,
         release.sha256 || '',
         release.versionName
       );

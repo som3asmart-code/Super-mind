@@ -418,11 +418,11 @@ const DEFAULT_WELCOME_MESSAGE =
   'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.';
 
 const DEFAULT_RELEASE_CONFIG: AppReleaseConfig = {
-  versionCode: 3,
-  versionName: '2.3.0',
+  versionCode: 4,
+  versionName: '2.3.1',
   apkDownloadUrl: '/api/app/download-apk',
   releaseNotes:
-    'نظام تحديث تلقائي مركزي، التحقق من SHA-256، عرض رقم الإصدار من إعدادات Android Gradle، اللوجو الأصلي الواضح، ودعم الرسائل الصوتية بالميكروفون.',
+    'إصلاح خطأ تسجيل دخول المدير داخل التطبيق، حذف الشرح من واجهة الدخول، استعادة إعدادات الأعمار، ودعم ربط التطبيق بسيرفر HTTPS للمزامنة الحية والتحديث التلقائي.',
   publishedAt: new Date().toISOString().slice(0, 10),
   minSupportedVersionCode: 1,
   mandatory: false,
@@ -807,10 +807,27 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '1.5mb' }));
 app.use(attachUser);
 
-// Basic API security headers
-app.use('/api', (_req, res, next) => {
+// Basic API security headers + CORS for Capacitor Android APK origins
+const ALLOWED_CAPACITOR_ORIGINS = new Set([
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+]);
+app.use('/api', (req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+  if (origin && ALLOWED_CAPACITOR_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type,Cache-Control');
+    res.setHeader('Access-Control-Expose-Headers', 'X-APK-SHA256');
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
   next();
 });
 
@@ -2233,7 +2250,7 @@ app.delete('/api/admin/custom-blocks/:id', requireOwner, (req, res) => {
   res.json({ ok: true, siteConfig: store.siteConfig });
 });
 
-const APP_BASE_VERSION = '2.3.0';
+const APP_BASE_VERSION = '2.3.1';
 const SERVER_BOOT_TS = Date.now();
 const SERVER_APK_PATH = path.resolve(process.cwd(), 'APK_DOWNLOAD', 'app-debug.apk');
 

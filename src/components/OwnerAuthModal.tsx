@@ -100,6 +100,9 @@ export function OwnerAuthModal({
       const res = needsSetup
         ? await api.ownerSetup(password)
         : await api.ownerLogin(password);
+      if (!res?.token || !res?.user) {
+        throw new Error('تعذر استلام بيانات المالك من السيرفر.');
+      }
       setAuthToken(res.token);
       setPassword('');
       setConfirmPassword('');

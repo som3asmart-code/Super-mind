@@ -302,6 +302,7 @@ export default function App() {
   };
 
   const handleLoginSuccess = (user: AuthSessionUser) => {
+    if (!user || !user.role) return;
     setSessionUser(user);
     if (user.age) handleChangeAge(user.age);
     if (user.role === 'owner') {

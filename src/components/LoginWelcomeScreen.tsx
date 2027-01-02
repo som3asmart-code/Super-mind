@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { Fingerprint, Lock, LogIn, Megaphone, User } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Fingerprint, Lock, LogIn, Megaphone, Server, User } from 'lucide-react';
 import missFatmaLogo from '../assets/images/miss_fatma_logo_1798747486763.jpg';
 import { AuthSessionUser } from '../types/exams';
+import { getInstalledNativeInfo } from '../types/native';
 import { HERO_THEME_META, SiteConfig } from '../types/platform';
-import { api, setAuthToken } from '../utils/api';
+import { api, getApiBaseUrl, setApiBaseUrl, setAuthToken } from '../utils/api';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
 
 interface LoginWelcomeScreenProps {
-  welcomeMessage: string;
+  welcomeMessage?: string;
   siteConfig: SiteConfig;
   onLogoTap: () => void;
   onLoginSuccess: (user: AuthSessionUser) => void;
@@ -20,16 +21,24 @@ const ANNOUNCEMENT_TONES = {
 } as const;
 
 export function LoginWelcomeScreen({
-  welcomeMessage,
   siteConfig,
   onLogoTap,
   onLoginSuccess,
 }: LoginWelcomeScreenProps) {
+  const nativeInfo = useMemo(
+    () => (typeof window !== 'undefined' ? getInstalledNativeInfo() : null),
+    []
+  );
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [logoFailed, setLogoFailed] = useState(false);
+
+  const [serverOpen, setServerOpen] = useState(false);
+  const [serverUrlInput, setServerUrlInput] = useState(() => getApiBaseUrl());
+  const [serverMsg, setServerMsg] = useState('');
 
   const theme = HERO_THEME_META[siteConfig.heroTheme] || HERO_THEME_META.navy;
   const activeLogo = siteConfig.logoImage && !logoFailed ? siteConfig.logoImage : missFatmaLogo;
@@ -40,6 +49,9 @@ export function LoginWelcomeScreen({
     setLoading(true);
     try {
       const res = await api.studentLogin(username, password);
+      if (!res?.token || !res?.user) {
+        throw new Error('تعذر استلام بيانات الحساب من السيرفر.');
+      }
       setAuthToken(res.token);
       onLoginSuccess(res.user);
     } catch (err) {
@@ -62,10 +74,17 @@ export function LoginWelcomeScreen({
     }
   };
 
-  const isDefaultWelcome =
-    welcomeMessage.includes('أهلاً بكم') &&
-    welcomeMessage.includes('Super Mind') &&
-    welcomeMessage.includes('Miss Fatma Eldeep');
+  const handleSaveServerUrl = () => {
+    setServerMsg('');
+    try {
+      const saved = setApiBaseUrl(serverUrlInput);
+      setServerUrlInput(saved);
+      setServerMsg(saved ? 'تم حفظ رابط السيرفر بنجاح.' : 'تم إعادة ضبط رابط السيرفر.');
+      window.dispatchEvent(new CustomEvent('supermind:check-update'));
+    } catch (err) {
+      setServerMsg(err instanceof Error ? err.message : 'رابط غير صالح.');
+    }
+  };
 
   return (
     <div
@@ -107,38 +126,9 @@ export function LoginWelcomeScreen({
           <p className="mt-0.5 text-xs font-bold text-amber-700 sm:text-sm" dir="ltr">
             {siteConfig.teacherName}
           </p>
-
-          {/* Balanced Styled Welcome Message */}
-          <div className="relative mt-3 overflow-hidden rounded-2xl border border-amber-300/80 bg-gradient-to-b from-amber-50/90 via-white to-blue-50/70 px-3.5 py-3 shadow-sm">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-amber-400 via-blue-900 to-amber-400" />
-            {isDefaultWelcome ? (
-              <div className="space-y-1 text-center leading-snug">
-                <p className="text-[13.5px] font-extrabold text-blue-950">
-                  أهلاً بكم أولياء الأمور وطلابي الأبطال
-                </p>
-                <p className="text-xs font-semibold text-slate-700 sm:text-[13px]">
-                  في برنامج{' '}
-                  <span dir="ltr" className="font-extrabold text-blue-800">
-                    Super Mind
-                  </span>{' '}
-                  بإشراف{' '}
-                  <span dir="ltr" className="font-extrabold text-amber-700">
-                    Miss Fatma Eldeep
-                  </span>
-                </p>
-                <p className="pt-0.5 text-xs font-extrabold text-amber-800 sm:text-[13px]">
-                  {siteConfig.tagline || 'فكّر أسرع.. احسب أذكى.'}
-                </p>
-              </div>
-            ) : (
-              <p className="whitespace-pre-line text-center text-[13px] font-bold leading-relaxed text-blue-950">
-                {welcomeMessage}
-              </p>
-            )}
-          </div>
         </div>
 
-        {/* Balanced Login Form */}
+        {/* Login Form */}
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <div>
             <label
@@ -193,7 +183,7 @@ export function LoginWelcomeScreen({
           </div>
 
           {error && (
-            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-relaxed text-rose-700">
               {error}
             </p>
           )}
@@ -219,11 +209,49 @@ export function LoginWelcomeScreen({
             </button>
           </div>
         </form>
-      </div>
 
-      <p className="mt-3 text-center text-xs font-semibold text-slate-300/90">
-        {siteConfig.tagline} · {siteConfig.brandName}
-      </p>
+        {/* APK-only Server Sync Settings */}
+        {nativeInfo && (
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              onClick={() => setServerOpen((v) => !v)}
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-blue-900"
+            >
+              <Server className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>إعدادات السيرفر للمزامنة</span>
+            </button>
+            {serverOpen && (
+              <div className="mt-2 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-right">
+                <label htmlFor="apk-server-url" className="block text-[11px] font-bold text-slate-700">
+                  رابط السيرفر (HTTPS)
+                </label>
+                <input
+                  id="apk-server-url"
+                  type="url"
+                  dir="ltr"
+                  value={serverUrlInput}
+                  onChange={(e) => setServerUrlInput(e.target.value)}
+                  placeholder="https://your-server.example.com"
+                  className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 font-mono text-xs text-slate-900"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveServerUrl}
+                    className="min-h-8 flex-1 cursor-pointer rounded-lg bg-blue-900 px-3 text-xs font-bold text-white hover:bg-blue-800"
+                  >
+                    حفظ الربط
+                  </button>
+                </div>
+                {serverMsg && (
+                  <p className="text-[11px] font-bold text-emerald-700">{serverMsg}</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

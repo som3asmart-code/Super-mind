@@ -24,6 +24,51 @@ import {
 } from '../types/platform';
 
 let memoryToken: string | null = null;
+const API_BASE_STORAGE_KEY = 'supermind_api_base_url_v1';
+
+export function getApiBaseUrl(): string {
+  try {
+    const saved = window.localStorage.getItem(API_BASE_STORAGE_KEY)?.trim() || '';
+    if (saved && /^https:\/\/[^\s/]+/i.test(saved)) {
+      return saved.replace(/\/+$/, '');
+    }
+  } catch {
+    // ignore storage errors
+  }
+  const envBase = (import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || '';
+  if (envBase && /^https:\/\/[^\s/]+/i.test(envBase)) {
+    return envBase.replace(/\/+$/, '');
+  }
+  return '';
+}
+
+export function setApiBaseUrl(raw: string): string {
+  const cleaned = raw.trim().replace(/\/+$/, '');
+  if (!cleaned) {
+    try {
+      window.localStorage.removeItem(API_BASE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    return '';
+  }
+  if (!/^https:\/\/[^\s/]+/i.test(cleaned)) {
+    throw new Error('رابط السيرفر يجب أن يبدأ بـ https://');
+  }
+  try {
+    window.localStorage.setItem(API_BASE_STORAGE_KEY, cleaned);
+  } catch {
+    // ignore
+  }
+  return cleaned;
+}
+
+export function resolveApiUrl(path: string): string {
+  if (/^https:\/\//i.test(path)) return path;
+  const base = getApiBaseUrl();
+  if (!base) return path;
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+}
 
 export function setAuthToken(token: string | null): void {
   memoryToken = token;
@@ -46,35 +91,71 @@ async function apiRequest<T>(
     headers.Authorization = `Bearer ${memoryToken}`;
   }
 
-  const res = await fetch(path, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(resolveApiUrl(path), {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error('تعذر الاتصال بالسيرفر. تحقق من الإنترنت أو من رابط السيرفر.');
+  }
 
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    if (res.redirected || res.status === 302) {
+      throw new Error('رابط السيرفر محمي ببوابة تسجيل دخول خارجية ولا يسمح بالمزامنة المباشرة.');
+    }
+    throw new Error(
+      'السيرفر غير متصل أو أرجع صفحة بدلاً من بيانات JSON. داخل تطبيق APK اضبط رابط سيرفر HTTPS عام للمزامنة.'
+    );
+  }
+
+  let data: { error?: string } & T;
+  try {
+    data = (await res.json()) as { error?: string } & T;
+  } catch {
+    throw new Error('استجابة السيرفر غير صالحة.');
+  }
+
   if (!res.ok) {
     throw new Error(data.error || 'حدث خطأ أثناء الاتصال بالخادم.');
   }
   return data;
 }
 
+function assertAuthResponse(
+  res: { token?: string; user?: AuthSessionUser }
+): { token: string; user: AuthSessionUser } {
+  if (!res || typeof res.token !== 'string' || !res.token || !res.user || !res.user.role) {
+    throw new Error('تعذر استلام بيانات الحساب من السيرفر. تأكد من اتصال التطبيق بسيرفر HTTPS صالح.');
+  }
+  return { token: res.token, user: res.user };
+}
+
 export const api = {
   authStatus: () => apiRequest<AuthStatusResponse>('/api/auth/status'),
-  ownerSetup: (password: string) =>
-    apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/owner-setup', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    }),
-  ownerLogin: (password: string) =>
-    apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/owner-login', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    }),
-  studentLogin: (username: string, password: string) =>
-    apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    }),
+  ownerSetup: async (password: string) =>
+    assertAuthResponse(
+      await apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/owner-setup', {
+        method: 'POST',
+        body: JSON.stringify({ password }),
+      })
+    ),
+  ownerLogin: async (password: string) =>
+    assertAuthResponse(
+      await apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/owner-login', {
+        method: 'POST',
+        body: JSON.stringify({ password }),
+      })
+    ),
+  studentLogin: async (username: string, password: string) =>
+    assertAuthResponse(
+      await apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+      })
+    ),
   me: () => apiRequest<{ user: AuthSessionUser }>('/api/auth/me'),
 
   getPublicExams: () =>
@@ -338,11 +419,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  webauthnLoginVerify: (payload: { challengeKey: string; response: unknown }) =>
-    apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/webauthn/login/verify', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  webauthnLoginVerify: async (payload: { challengeKey: string; response: unknown }) =>
+    assertAuthResponse(
+      await apiRequest<{ token: string; user: AuthSessionUser }>('/api/auth/webauthn/login/verify', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      })
+    ),
   webauthnDeleteCredential: (id: string) =>
     apiRequest<{ ok: boolean }>(`/api/auth/webauthn/credentials/${encodeURIComponent(id)}`, {
       method: 'DELETE',
