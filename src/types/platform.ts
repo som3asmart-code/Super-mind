@@ -122,7 +122,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   teacherTitle: 'Super Mind by Fatma Eldeep',
   teacherCity: 'فكّر أسرع.. احسب أذكى.',
   teacherExp: '+7',
-  teacherStudents: '+350',
+  teacherStudents: '100',
   teacherWhatsapp: '201000000000',
   teacherAvatar: '',
   logoImage: '',

@@ -27,7 +27,7 @@ export const DEFAULT_TEACHER_PROFILE: TeacherProfile = {
   title: 'Super Mind by Fatma Eldeep',
   city: 'فكّر أسرع.. احسب أذكى.',
   exp: '+7',
-  students: '+350',
+  students: '100',
   whatsapp: '201000000000',
   bio: 'أهلاً بكم أولياء الأمور وطلابي الأبطال في Super Mind! معاً نبني مهارات الحساب الذهني، التركيز، والثقة بالنفس بأسلوب ممتع ومنظم.',
   avatar: '',

@@ -238,11 +238,13 @@
     position: fixed;
     inset: 0;
     margin: auto;
+    box-sizing: border-box;
     width: 280mm !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    height: 192mm !important;
-    max-height: 100% !important;
+    height: auto !important;
+    min-height: 186mm !important;
+    max-height: 194mm !important;
     box-shadow: none !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

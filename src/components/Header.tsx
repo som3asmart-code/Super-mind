@@ -89,18 +89,16 @@ export function Header({
     return item.permKey ? permissions[item.permKey] : true;
   });
 
-  const mobileGridClass =
-    navItems.length >= 6
-      ? 'grid-cols-6'
-      : navItems.length === 5
-        ? 'grid-cols-5'
-        : navItems.length === 4
-          ? 'grid-cols-4'
-          : navItems.length === 3
-            ? 'grid-cols-3'
-            : navItems.length === 2
-              ? 'grid-cols-2'
-              : 'grid-cols-1';
+  const navGridClass =
+    navItems.length >= 5
+      ? 'grid-cols-3'
+      : navItems.length === 4
+        ? 'grid-cols-2 sm:grid-cols-4'
+        : navItems.length === 3
+          ? 'grid-cols-3'
+          : navItems.length === 2
+            ? 'grid-cols-2'
+            : 'grid-cols-1';
 
   return (
     <>
@@ -123,7 +121,7 @@ export function Header({
               type="button"
               onClick={onLogoTap}
               aria-label={`شعار ${brandName}`}
-              className="h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border-2 border-amber-400 bg-blue-950 shadow-sm transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+              className="h-11 w-11 shrink-0 cursor-pointer overflow-hidden rounded-full border-2 border-amber-400 bg-blue-950 shadow-sm transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
             >
               <img
                 src={activeLogo}
@@ -137,44 +135,13 @@ export function Header({
               type="button"
               onClick={() => onNavigate('home')}
               dir="ltr"
-              className="max-w-[160px] shrink-0 cursor-pointer truncate whitespace-nowrap text-left text-base font-extrabold tracking-tight text-blue-950 transition-colors hover:text-blue-800 sm:max-w-[220px] sm:text-lg"
+              className="max-w-[160px] shrink-0 cursor-pointer truncate whitespace-nowrap text-left text-base font-extrabold tracking-tight text-blue-950 transition-colors hover:text-blue-800 sm:max-w-[240px] sm:text-xl"
             >
               {brandName}
             </button>
           </div>
 
-          {/* Zone 2: Clean single-line view switchers (Desktop) */}
-          <nav
-            aria-label="أقسام البرنامج"
-            className="hidden items-center gap-1.5 text-sm font-semibold md:flex"
-          >
-            {navItems.map((item) => {
-              const isActive = activeView === item.id;
-              const showBadge = item.id === 'messages' && unreadMessages > 0;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onNavigate(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 transition-colors ${
-                    isActive
-                      ? `${theme.softBg} font-extrabold ${theme.softText}`
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {showBadge && (
-                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[10px] font-bold text-white">
-                      {unreadMessages > 99 ? '99+' : unreadMessages}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Install + Session action */}
+          {/* Zone 2: Install + Session action */}
           <div className="flex shrink-0 items-center gap-2">
             <PWAInstallButton variant="header" />
             {sessionUser?.role === 'owner' ? (
@@ -215,12 +182,12 @@ export function Header({
         </div>
       </header>
 
-      {/* Non-sticky 1-tap section bar for mobile users */}
+      {/* Enlarged two-row navigation menu for clear readability & comfortable tapping */}
       <nav
-        aria-label="أقسام البرنامج للهاتف"
-        className="border-b border-slate-200 bg-white px-2 py-2 md:hidden"
+        aria-label="أقسام البرنامج"
+        className="border-b border-slate-200 bg-white px-2.5 py-2.5 shadow-xs sm:px-6 sm:py-3"
       >
-        <div className={`grid ${mobileGridClass} gap-1`}>
+        <div className={`mx-auto grid max-w-6xl ${navGridClass} gap-2 sm:gap-2.5`}>
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
@@ -231,17 +198,17 @@ export function Header({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[10px] font-bold transition-colors ${
+                className={`relative flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2.5 text-xs font-extrabold transition-all active:scale-[0.98] sm:min-h-14 sm:flex-row sm:gap-2.5 sm:px-4 sm:text-base ${
                   isActive
-                    ? `${theme.primaryBg} text-white`
-                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    ? `${theme.primaryBg} border-transparent text-white shadow-sm`
+                    : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
                 }`}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span className="whitespace-nowrap">{item.label}</span>
+                <Icon className="h-5 w-5 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
+                <span className="whitespace-nowrap leading-tight">{item.label}</span>
                 {showBadge && (
-                  <span className="absolute left-1 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[9px] font-bold text-white">
-                    {unreadMessages > 9 ? '9+' : unreadMessages}
+                  <span className="absolute left-1.5 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[10px] font-bold text-white sm:static">
+                    {unreadMessages > 99 ? '99+' : unreadMessages}
                   </span>
                 )}
               </button>

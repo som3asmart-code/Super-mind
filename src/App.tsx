@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LogOut, X } from 'lucide-react';
+import { AppUpdateBanner } from './components/AppUpdateBanner';
 import { EvaluationSection } from './components/EvaluationSection';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
@@ -511,6 +512,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <AppUpdateBanner />
       <OfflineIndicator />
     </>
   );
