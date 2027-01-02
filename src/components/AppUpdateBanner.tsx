@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, Download, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { AppVersionResponse } from '../types/platform';
 import { getInstalledNativeInfo } from '../types/native';
-import { resolveApiUrl } from '../utils/api';
+import { api, getApiBaseUrl, resolveApiUrl } from '../utils/api';
 
 const VERSION_STORAGE_KEY = 'supermind_app_version_v1';
 const DISMISSED_CODE_KEY = 'supermind_dismissed_update_code_v1';
@@ -44,15 +44,7 @@ export function AppUpdateBanner() {
   const checkForUpdate = useCallback(
     async (manual = false) => {
       try {
-        const res = await fetch(resolveApiUrl('/api/app-version'), {
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' },
-        });
-        if (!res.ok || !(res.headers.get('content-type') || '').includes('application/json')) {
-          if (manual) showToast('err', 'السيرفر غير متصل أو يحتاج ضبط رابط HTTPS للمزامنة.');
-          return;
-        }
-        const data = (await res.json()) as AppVersionResponse;
+        const data = await api.getAppVersion();
         if (!data || !data.version) return;
         setRelease(data);
 
@@ -187,17 +179,14 @@ export function AppUpdateBanner() {
     if (!release) return;
     setErrorText('');
 
-    // Real Android native APK download + SHA-256 check + Package Installer
-    if (nativeInfo && window.SuperMindNative?.downloadAndInstallApk) {
+    // Real Android native APK download + SHA-256 check + Package Installer (when remote HTTPS server is active)
+    if (nativeInfo && window.SuperMindNative?.downloadAndInstallApk && getApiBaseUrl()) {
       const rawUrl = release.apkDownloadUrl?.trim() || '';
       const resolvedUrl =
         rawUrl === '/api/app/download-apk'
           ? resolveApiUrl('/api/app/download-apk')
           : rawUrl;
-      const finalUrl = resolvedUrl.startsWith('/')
-        ? `${window.location.origin}${resolvedUrl}`
-        : resolvedUrl;
-      if (!finalUrl || !/^https:\/\//i.test(finalUrl)) {
+      if (!resolvedUrl || !/^https:\/\//i.test(resolvedUrl)) {
         setErrorText('لا يوجد رابط HTTPS صالح لتنزيل ملف APK حالياً.');
         return;
       }
@@ -205,22 +194,38 @@ export function AppUpdateBanner() {
       setProgress(0);
       setStatusText('بدء تنزيل التحديث...');
       window.SuperMindNative.downloadAndInstallApk(
-        finalUrl,
+        resolvedUrl,
         release.sha256 || '',
         release.versionName
       );
       return;
     }
 
-    // Web / PWA update flow: clear old caches, save version, reload
+    // Web / PWA / In-App update flow: visible animated progress bar then clean reload
     setDownloading(true);
-    setProgress(40);
-    setStatusText('جاري تطبيق التحديث وإعادة تحميل البرنامج...');
+    setProgress(5);
+    setStatusText('جاري تحميل وتجهيز التحديث...');
     try {
       window.localStorage.setItem(VERSION_STORAGE_KEY, release.version);
     } catch {
       // ignore
     }
+    await new Promise<void>((resolve) => {
+      let current = 5;
+      const timer = window.setInterval(() => {
+        current = Math.min(100, current + 15);
+        setProgress(current);
+        if (current >= 45 && current < 85) {
+          setStatusText('جاري تطبيق الملفات الجديدة...');
+        } else if (current >= 85 && current < 100) {
+          setStatusText('اكتمل التحديث — جاري إعادة التشغيل...');
+        }
+        if (current >= 100) {
+          window.clearInterval(timer);
+          resolve();
+        }
+      }, 240);
+    });
     try {
       if ('caches' in window) {
         const keys = await window.caches.keys();
@@ -229,11 +234,10 @@ export function AppUpdateBanner() {
     } catch {
       // ignore
     }
-    setProgress(90);
     try {
       if (window.__supermindUpdateSW) {
         await window.__supermindUpdateSW(true);
-        window.setTimeout(() => window.location.reload(), 400);
+        window.setTimeout(() => window.location.reload(), 350);
         return;
       }
     } catch {

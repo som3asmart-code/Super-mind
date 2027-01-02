@@ -3,12 +3,12 @@
 ## 1. معلومات الإصدار الحالي المبني فعلياً
 - **اسم التطبيق:** Super Mind
 - **Package Name:** `com.supermind.fatmaeldeep`
-- **versionCode (Gradle):** `4`
-- **versionName (Gradle):** `2.3.1`
+- **versionCode (Gradle):** `5`
+- **versionName (Gradle):** `2.3.2`
 - **نوع البناء:** Real Android Gradle Debug Build (`Capacitor 6` + `AGP 8` + `OpenJDK 17` + `Android SDK 34`)
 - **Min / Target SDK:** `22` / `34`
-- **الحجم:** `7,531,688` بايت (~7.18 MiB)
-- **SHA-256:** `f8f7480c76669fa5825a240f0dab1787123d990d33582f77428672400164e69d`
+- **الحجم:** `7,535,134` بايت (~7.19 MiB)
+- **SHA-256:** `6516b678a814e55b45c422e5704e3dffb200db3ab521463ee0a244ee5989057a`
 - **أماكن حفظ الملف (نسختان متطابقتان تماماً):**
   - `APK_DOWNLOAD/app-debug.apk`
   - `.build-outputs/app-debug.apk`

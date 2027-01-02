@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { getInstalledNativeInfo } from '../types/native';
-import { resolveApiUrl } from '../utils/api';
+import { api } from '../utils/api';
 
 interface FooterProps {
   academyName: string;
   footerText?: string;
 }
 
-const FALLBACK_VERSION = '2.3.1';
+const FALLBACK_VERSION = '2.3.2';
 
 export function Footer({ academyName, footerText }: FooterProps) {
   const nativeInfo = typeof window !== 'undefined' ? getInstalledNativeInfo() : null;
@@ -23,11 +23,11 @@ export function Footer({ academyName, footerText }: FooterProps) {
       return;
     }
     let active = true;
-    fetch(resolveApiUrl('/api/app-version'), { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { appVersion?: string; versionCode?: number } | null) => {
+    api
+      .getAppVersion()
+      .then((data) => {
         if (!active || !data) return;
-        if (data.appVersion) setAppVersion(data.appVersion);
+        if (data.versionName || data.appVersion) setAppVersion(data.versionName || data.appVersion);
         if (typeof data.versionCode === 'number') setVersionCode(data.versionCode);
       })
       .catch(() => {

@@ -418,11 +418,11 @@ const DEFAULT_WELCOME_MESSAGE =
   'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.';
 
 const DEFAULT_RELEASE_CONFIG: AppReleaseConfig = {
-  versionCode: 4,
-  versionName: '2.3.1',
+  versionCode: 5,
+  versionName: '2.3.2',
   apkDownloadUrl: '/api/app/download-apk',
   releaseNotes:
-    'إصلاح خطأ تسجيل دخول المدير داخل التطبيق، حذف الشرح من واجهة الدخول، استعادة إعدادات الأعمار، ودعم ربط التطبيق بسيرفر HTTPS للمزامنة الحية والتحديث التلقائي.',
+    'تشغيل دخول المدير ولوحة التحكم بسلاسة داخل التطبيق، حذف إعدادات السيرفر من شاشة الدخول، إظهار رقم الإصدار أسفل جميع الشاشات، وتشغيل شريط التحديث عند توفر تحديث.',
   publishedAt: new Date().toISOString().slice(0, 10),
   minSupportedVersionCode: 1,
   mandatory: false,
@@ -2250,7 +2250,7 @@ app.delete('/api/admin/custom-blocks/:id', requireOwner, (req, res) => {
   res.json({ ok: true, siteConfig: store.siteConfig });
 });
 
-const APP_BASE_VERSION = '2.3.1';
+const APP_BASE_VERSION = '2.3.2';
 const SERVER_BOOT_TS = Date.now();
 const SERVER_APK_PATH = path.resolve(process.cwd(), 'APK_DOWNLOAD', 'app-debug.apk');
 

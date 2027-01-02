@@ -23,6 +23,9 @@ import {
   VisibilityPermissions,
 } from '../types/platform';
 
+import { getInstalledNativeInfo } from '../types/native';
+import { handleLocalApiRequest } from './localStore';
+
 let memoryToken: string | null = null;
 const API_BASE_STORAGE_KEY = 'supermind_api_base_url_v1';
 
@@ -82,6 +85,21 @@ async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
+  const isStandaloneApk = Boolean(
+    typeof window !== 'undefined' && getInstalledNativeInfo() && !getApiBaseUrl()
+  );
+  if (isStandaloneApk) {
+    let parsedBody: unknown = undefined;
+    if (typeof options.body === 'string') {
+      try {
+        parsedBody = JSON.parse(options.body);
+      } catch {
+        parsedBody = undefined;
+      }
+    }
+    return handleLocalApiRequest<T>(path, options.method || 'GET', parsedBody, memoryToken);
+  }
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) || {}),
@@ -98,17 +116,23 @@ async function apiRequest<T>(
       headers,
     });
   } catch {
-    throw new Error('تعذر الاتصال بالسيرفر. تحقق من الإنترنت أو من رابط السيرفر.');
+    throw new Error('تعذر الاتصال بالسيرفر. تحقق من الإنترنت.');
   }
 
   const contentType = res.headers.get('content-type') || '';
   if (!contentType.toLowerCase().includes('application/json')) {
-    if (res.redirected || res.status === 302) {
-      throw new Error('رابط السيرفر محمي ببوابة تسجيل دخول خارجية ولا يسمح بالمزامنة المباشرة.');
+    if (typeof window !== 'undefined' && getInstalledNativeInfo()) {
+      let parsedBody: unknown = undefined;
+      if (typeof options.body === 'string') {
+        try {
+          parsedBody = JSON.parse(options.body);
+        } catch {
+          parsedBody = undefined;
+        }
+      }
+      return handleLocalApiRequest<T>(path, options.method || 'GET', parsedBody, memoryToken);
     }
-    throw new Error(
-      'السيرفر غير متصل أو أرجع صفحة بدلاً من بيانات JSON. داخل تطبيق APK اضبط رابط سيرفر HTTPS عام للمزامنة.'
-    );
+    throw new Error('تعذر استلام بيانات صالحة من السيرفر.');
   }
 
   let data: { error?: string } & T;
