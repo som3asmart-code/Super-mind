@@ -157,13 +157,15 @@ export function HomeOverview({
   const sections = allSections.filter((sec) => sec.visible);
 
   const gridColsClass =
-    sections.length >= 4
-      ? 'sm:grid-cols-2 lg:grid-cols-4'
-      : sections.length === 3
-        ? 'md:grid-cols-3'
-        : sections.length === 2
-          ? 'md:grid-cols-2'
-          : 'grid-cols-1';
+    sections.length >= 5
+      ? 'sm:grid-cols-2 lg:grid-cols-3'
+      : sections.length === 4
+        ? 'sm:grid-cols-2 lg:grid-cols-4'
+        : sections.length === 3
+          ? 'md:grid-cols-3'
+          : sections.length === 2
+            ? 'md:grid-cols-2'
+            : 'grid-cols-1';
 
   const visibleCustomBlocks = siteConfig.customBlocks.filter((b) => b.active);
 

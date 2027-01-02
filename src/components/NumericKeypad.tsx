@@ -19,12 +19,14 @@ export function NumericKeypad({
   onBackspace,
   onClear,
 }: NumericKeypadProps) {
-  const digitClass =
-    'flex h-13 sm:h-14 w-full cursor-pointer select-none touch-manipulation items-center justify-center rounded-2xl border border-slate-200/90 bg-white font-mono text-2xl font-extrabold text-slate-900 shadow-xs transition-all hover:border-blue-300 hover:bg-blue-50 active:scale-95 active:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50';
+  const squareBase =
+    'flex aspect-square w-full cursor-pointer select-none touch-manipulation flex-col items-center justify-center rounded-xl border-2 shadow-xs transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50';
+
+  const digitClass = `${squareBase} border-slate-300 bg-white font-mono text-3xl font-extrabold text-slate-900 hover:border-blue-600 hover:bg-blue-50 active:border-blue-700 active:bg-blue-100`;
 
   return (
     <div
-      className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-slate-100 p-2.5"
+      className="mx-auto grid w-full max-w-[264px] grid-cols-3 gap-2.5 rounded-2xl border-2 border-slate-200 bg-slate-100 p-3"
       dir="ltr"
       role="group"
       aria-label="لوحة أرقام مدير النظام"
@@ -47,9 +49,9 @@ export function NumericKeypad({
         disabled={disabled}
         onClick={onClear}
         aria-label="مسح الكل"
-        className="flex h-13 sm:h-14 w-full cursor-pointer select-none touch-manipulation items-center justify-center gap-1 rounded-2xl border border-slate-300/80 bg-slate-200/90 text-xs sm:text-sm font-extrabold text-slate-700 shadow-xs transition-all hover:bg-slate-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+        className={`${squareBase} gap-1 border-slate-300 bg-slate-200 text-xs font-extrabold text-slate-800 hover:bg-slate-300`}
       >
-        <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <RotateCcw className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span>مسح</span>
       </button>
 
@@ -68,9 +70,10 @@ export function NumericKeypad({
         disabled={disabled}
         onClick={onBackspace}
         aria-label="حذف آخر رقم"
-        className="flex h-13 sm:h-14 w-full cursor-pointer select-none touch-manipulation items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-700 shadow-xs transition-all hover:bg-rose-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+        className={`${squareBase} gap-1 border-rose-300 bg-rose-50 text-xs font-extrabold text-rose-700 hover:bg-rose-100`}
       >
-        <Delete className="h-6 w-6" aria-hidden="true" />
+        <Delete className="h-6 w-6 shrink-0" aria-hidden="true" />
+        <span>حذف</span>
       </button>
     </div>
   );

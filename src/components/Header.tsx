@@ -200,16 +200,22 @@ export function Header({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2.5 text-xs font-extrabold transition-all active:scale-[0.98] sm:min-h-14 sm:flex-row sm:gap-2.5 sm:px-4 sm:text-base ${
+                className={`relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-extrabold transition-all active:scale-[0.98] sm:min-h-14 sm:flex-row sm:gap-2.5 sm:px-4 sm:text-sm ${
                   isActive
                     ? `${theme.primaryBg} border-transparent text-white shadow-sm`
                     : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
                 }`}
               >
-                <Icon className="h-5 w-5 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-7 sm:w-7 ${
+                    isActive ? 'bg-white/15' : 'bg-white shadow-2xs'
+                  }`}
+                >
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                </span>
                 <span className="whitespace-nowrap leading-tight">{item.label}</span>
                 {showBadge && (
-                  <span className="absolute left-1.5 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[10px] font-bold text-white sm:static">
+                  <span className="absolute left-1.5 top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[10px] font-bold text-white sm:static">
                     {unreadMessages > 99 ? '99+' : unreadMessages}
                   </span>
                 )}

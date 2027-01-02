@@ -109,17 +109,17 @@ export function LoginWelcomeScreen({
 
   return (
     <div
-      className={`flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b ${theme.loginBg} px-4 py-4`}
+      className={`flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b ${theme.loginBg} px-4 py-6`}
     >
-      <div className="w-full max-w-[390px] rounded-3xl border border-white/15 bg-white p-5 shadow-2xl sm:p-6">
+      <div className="w-full max-w-[440px] rounded-3xl border border-white/15 bg-white p-6 shadow-2xl sm:p-8">
         {/* Optional Owner Announcement */}
         {siteConfig.showAnnouncement && siteConfig.announcementText.trim() && (
           <div
-            className={`mb-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold leading-snug ${
+            className={`mb-4 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-bold leading-snug ${
               ANNOUNCEMENT_TONES[siteConfig.announcementTone] || ANNOUNCEMENT_TONES.gold
             }`}
           >
-            <Megaphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Megaphone className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="line-clamp-2">{siteConfig.announcementText}</span>
           </div>
         )}
@@ -130,7 +130,7 @@ export function LoginWelcomeScreen({
             type="button"
             onClick={onLogoTap}
             aria-label={`شعار ${siteConfig.teacherName} — ${siteConfig.brandName}`}
-            className="mx-auto mb-2.5 block h-20 w-20 cursor-pointer overflow-hidden rounded-full border-[3px] border-amber-400 bg-blue-950 shadow-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+            className="mx-auto mb-3.5 block h-24 w-24 cursor-pointer overflow-hidden rounded-full border-4 border-amber-400 bg-blue-950 shadow-lg transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 sm:h-28 sm:w-28"
           >
             <img
               src={activeLogo}
@@ -141,35 +141,35 @@ export function LoginWelcomeScreen({
             />
           </button>
 
-          <h1 className="text-xl font-extrabold leading-tight tracking-tight text-blue-950 sm:text-2xl" dir="ltr">
+          <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-blue-950 sm:text-3xl" dir="ltr">
             {siteConfig.brandName}
           </h1>
-          <p className="mt-0.5 text-xs font-bold text-amber-700 sm:text-sm" dir="ltr">
+          <p className="mt-1 text-sm font-bold text-amber-700 sm:text-base" dir="ltr">
             {siteConfig.teacherName}
           </p>
-          <p className="mt-1 text-xs font-extrabold text-blue-900">
+          <p className="mt-1 text-sm font-extrabold text-blue-900">
             {siteConfig.tagline || 'فكّر أسرع.. احسب أذكى.'}
           </p>
 
-          <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-center">
-            <p className="text-xs font-semibold leading-relaxed text-slate-700">
+          <div className="mt-3.5 rounded-2xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-center">
+            <p className="text-sm font-semibold leading-relaxed text-slate-700">
               {displayWelcome}
             </p>
           </div>
         </div>
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
           <div>
             <label
               htmlFor="gate-username"
-              className="mb-1 block text-xs font-bold text-slate-700"
+              className="mb-1.5 block text-sm font-bold text-slate-700"
             >
               اسم المستخدم
             </label>
             <div className="relative">
               <User
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute right-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
               />
               <input
@@ -181,7 +181,7 @@ export function LoginWelcomeScreen({
                 placeholder="username"
                 dir="ltr"
                 required
-                className="h-11 w-full rounded-xl border border-slate-300 bg-slate-50 pl-3.5 pr-9 font-mono text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
+                className="h-12 w-full rounded-2xl border border-slate-300 bg-slate-50 pl-4 pr-11 font-mono text-base text-slate-900 focus:border-blue-700 focus:bg-white"
               />
             </div>
           </div>
@@ -189,13 +189,13 @@ export function LoginWelcomeScreen({
           <div>
             <label
               htmlFor="gate-password"
-              className="mb-1 block text-xs font-bold text-slate-700"
+              className="mb-1.5 block text-sm font-bold text-slate-700"
             >
               كلمة المرور
             </label>
             <div className="relative">
               <Lock
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute right-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
               />
               <input
@@ -207,44 +207,44 @@ export function LoginWelcomeScreen({
                 placeholder="••••••"
                 dir="ltr"
                 required
-                className="h-11 w-full rounded-xl border border-slate-300 bg-slate-50 pl-3.5 pr-9 font-mono text-sm text-slate-900 focus:border-blue-700 focus:bg-white"
+                className="h-12 w-full rounded-2xl border border-slate-300 bg-slate-50 pl-4 pr-11 font-mono text-base text-slate-900 focus:border-blue-700 focus:bg-white"
               />
             </div>
           </div>
 
           {error && (
-            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-relaxed text-rose-700">
+            <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm font-bold leading-relaxed text-rose-700">
               {error}
             </p>
           )}
 
-          <div className="grid grid-cols-1 gap-2 pt-0.5">
+          <div className="grid grid-cols-1 gap-2.5 pt-1">
             <button
               type="submit"
               disabled={loading}
-              className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl ${theme.primaryBg} ${theme.primaryHover} px-4 text-sm font-bold text-white transition-colors disabled:opacity-60`}
+              className={`inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl ${theme.primaryBg} ${theme.primaryHover} px-4 text-base font-extrabold text-white shadow-sm transition-colors disabled:opacity-60`}
             >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              {loading ? 'جاري الدخول...' : 'تسجيل الدخول'}
+              <LogIn className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{loading ? 'جاري الدخول...' : 'تسجيل الدخول'}</span>
             </button>
 
             <button
               type="button"
               disabled={loading}
               onClick={() => void handleFingerprintLogin()}
-              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
+              className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 text-sm font-extrabold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60"
             >
-              <Fingerprint className="h-4.5 w-4.5 text-amber-700" aria-hidden="true" />
-              الدخول بالبصمة
+              <Fingerprint className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+              <span>الدخول بالبصمة</span>
             </button>
           </div>
         </form>
       </div>
 
       {/* App Version & Update Check at Bottom */}
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 text-[11px] font-bold text-slate-300">
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs font-bold text-slate-200">
         <span
-          className="rounded-lg border border-white/15 bg-slate-950/60 px-2.5 py-1 font-mono text-amber-300"
+          className="rounded-xl border border-white/15 bg-slate-950/60 px-3 py-1.5 font-mono text-amber-300"
           dir="ltr"
         >
           Version {appVersion}
@@ -253,9 +253,9 @@ export function LoginWelcomeScreen({
         <button
           type="button"
           onClick={handleCheckUpdate}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-slate-950/60 px-2.5 py-1 text-slate-200 transition-colors hover:border-amber-400/60 hover:text-amber-200"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-slate-950/60 px-3 py-1.5 text-slate-100 transition-colors hover:border-amber-400/60 hover:text-amber-200"
         >
-          <RefreshCw className={`h-3 w-3 ${checkingUpdate ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${checkingUpdate ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span>{checkingUpdate ? 'جاري الفحص...' : 'التحقق من وجود تحديث'}</span>
         </button>
       </div>

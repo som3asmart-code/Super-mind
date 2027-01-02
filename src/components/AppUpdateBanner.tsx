@@ -22,6 +22,7 @@ export function AppUpdateBanner() {
   const [release, setRelease] = useState<AppVersionResponse | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [isMandatory, setIsMandatory] = useState(false);
+  const [prevVersionLabel, setPrevVersionLabel] = useState('2.4.0');
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [downloading, setDownloading] = useState(false);
@@ -42,14 +43,30 @@ export function AppUpdateBanner() {
   }, []);
 
   const lastAutoCheckRef = useRef<number>(0);
+  const autoUpdateTimerRef = useRef<number | null>(null);
+  const initialCheckDoneRef = useRef(false);
+
+  const stopAutoProgress = useCallback(() => {
+    if (autoUpdateTimerRef.current !== null) {
+      window.clearInterval(autoUpdateTimerRef.current);
+      autoUpdateTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => stopAutoProgress();
+  }, [stopAutoProgress]);
 
   const checkForUpdate = useCallback(
     async (manual = false) => {
-      if (!manual) {
+      const bypass = manual || !initialCheckDoneRef.current;
+      if (!manual && initialCheckDoneRef.current) {
         const now = Date.now();
         if (now - lastAutoCheckRef.current < 60_000) return;
         lastAutoCheckRef.current = now;
       }
+      initialCheckDoneRef.current = true;
+      lastAutoCheckRef.current = Date.now();
       try {
         if (nativeInfo && !getApiBaseUrl()) {
           if (manual) {
@@ -60,24 +77,28 @@ export function AppUpdateBanner() {
           }
           return;
         }
-        const data = await api.getAppVersion(manual);
+        const data = await api.getAppVersion(bypass);
         if (!data || !data.version) return;
         setRelease(data);
 
-        // 1) Inside real Android APK: compare Gradle BuildConfig versionCode vs server versionCode
+        // 1) Inside real Android APK: compare Gradle BuildConfig versionCode/versionName vs server
         if (nativeInfo) {
           const newerByCode = data.versionCode > nativeInfo.versionCode;
+          const changedName =
+            data.versionCode >= nativeInfo.versionCode &&
+            Boolean(data.versionName) &&
+            data.versionName !== nativeInfo.versionName;
           const forced =
             data.mandatory || nativeInfo.versionCode < (data.minSupportedVersionCode || 1);
 
-          if (newerByCode) {
+          if (newerByCode || changedName) {
             let dismissedCode = 0;
             try {
               dismissedCode = Number(window.localStorage.getItem(DISMISSED_CODE_KEY) || 0);
             } catch {
               dismissedCode = 0;
             }
-            if (manual || forced || dismissedCode < data.versionCode) {
+            if (manual || forced || changedName || dismissedCode < data.versionCode) {
               setIsMandatory(forced);
               setUpdateAvailable(true);
               setErrorText('');
@@ -124,6 +145,8 @@ export function AppUpdateBanner() {
         }
 
         if (savedVersion !== data.version) {
+          const prevMatch = savedVersion.match(/^([0-9]+(?:\.[0-9]+)*)/);
+          setPrevVersionLabel(prevMatch ? prevMatch[1] : 'الإصدار السابق');
           setIsMandatory(Boolean(data.mandatory));
           setUpdateAvailable(true);
           setErrorText('');
@@ -195,6 +218,62 @@ export function AppUpdateBanner() {
     };
   }, [checkForUpdate]);
 
+  const startWebUpdateProgress = useCallback(
+    async (targetVersion: string) => {
+      stopAutoProgress();
+      setDownloading(true);
+      setErrorText('');
+      setProgress(5);
+      setStatusText('تم العثور على تحديث — جاري تجهيز الإصدار الجديد...');
+      try {
+        window.localStorage.setItem(VERSION_STORAGE_KEY, targetVersion);
+      } catch {
+        // ignore
+      }
+      await new Promise<void>((resolve) => {
+        let current = 5;
+        autoUpdateTimerRef.current = window.setInterval(() => {
+          current = Math.min(100, current + 5);
+          setProgress(current);
+          if (current >= 40 && current < 80) {
+            setStatusText('جاري تطبيق الملفات الجديدة...');
+          } else if (current >= 80 && current < 100) {
+            setStatusText('اكتمل التحديث — جاري إعادة التشغيل...');
+          }
+          if (current >= 100) {
+            stopAutoProgress();
+            resolve();
+          }
+        }, 120);
+      });
+      try {
+        if ('caches' in window) {
+          const keys = await window.caches.keys();
+          await Promise.all(keys.map((k) => window.caches.delete(k)));
+        }
+      } catch {
+        // ignore
+      }
+      try {
+        if (window.__supermindUpdateSW) {
+          await window.__supermindUpdateSW(true);
+          window.setTimeout(() => window.location.reload(), 300);
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      window.location.reload();
+    },
+    [stopAutoProgress]
+  );
+
+  // Auto-run progress bar when a web/PWA update modal opens (non-APK mode)
+  useEffect(() => {
+    if (!updateAvailable || nativeInfo || !release || downloading || errorText) return;
+    void startWebUpdateProgress(release.version);
+  }, [downloading, errorText, nativeInfo, release, startWebUpdateProgress, updateAvailable]);
+
   const handleUpdateNow = async () => {
     if (!release) return;
     setErrorText('');
@@ -221,53 +300,15 @@ export function AppUpdateBanner() {
       return;
     }
 
-    // Web / PWA / In-App update flow: visible animated progress bar then clean reload
-    setDownloading(true);
-    setProgress(5);
-    setStatusText('جاري تحميل وتجهيز التحديث...');
-    try {
-      window.localStorage.setItem(VERSION_STORAGE_KEY, release.version);
-    } catch {
-      // ignore
-    }
-    await new Promise<void>((resolve) => {
-      let current = 5;
-      const timer = window.setInterval(() => {
-        current = Math.min(100, current + 15);
-        setProgress(current);
-        if (current >= 45 && current < 85) {
-          setStatusText('جاري تطبيق الملفات الجديدة...');
-        } else if (current >= 85 && current < 100) {
-          setStatusText('اكتمل التحديث — جاري إعادة التشغيل...');
-        }
-        if (current >= 100) {
-          window.clearInterval(timer);
-          resolve();
-        }
-      }, 240);
-    });
-    try {
-      if ('caches' in window) {
-        const keys = await window.caches.keys();
-        await Promise.all(keys.map((k) => window.caches.delete(k)));
-      }
-    } catch {
-      // ignore
-    }
-    try {
-      if (window.__supermindUpdateSW) {
-        await window.__supermindUpdateSW(true);
-        window.setTimeout(() => window.location.reload(), 350);
-        return;
-      }
-    } catch {
-      // ignore
-    }
-    window.location.reload();
+    await startWebUpdateProgress(release.version);
   };
 
   const handleDismiss = () => {
     if (isMandatory) return;
+    stopAutoProgress();
+    setDownloading(false);
+    setProgress(0);
+    setStatusText('');
     if (release?.versionCode) {
       try {
         window.localStorage.setItem(DISMISSED_CODE_KEY, String(release.versionCode));
@@ -352,7 +393,9 @@ export function AppUpdateBanner() {
           <div>
             <p className="text-[11px] font-bold text-slate-500">الإصدار الحالي</p>
             <p className="mt-0.5 font-mono text-sm font-extrabold text-slate-800" dir="ltr">
-              {nativeInfo ? `${nativeInfo.versionName} (${nativeInfo.versionCode})` : 'Web'}
+              {nativeInfo
+                ? `${nativeInfo.versionName} (${nativeInfo.versionCode})`
+                : prevVersionLabel}
             </p>
           </div>
           <div className="border-r border-slate-200">
@@ -422,7 +465,7 @@ export function AppUpdateBanner() {
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>{downloading ? 'جاري التحديث...' : 'تحديث الآن'}</span>
           </button>
-          {!isMandatory && !downloading && (
+          {!isMandatory && (!downloading || !nativeInfo) && (
             <button
               type="button"
               onClick={handleDismiss}
