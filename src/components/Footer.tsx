@@ -1,25 +1,33 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { getInstalledNativeInfo } from '../types/native';
 
 interface FooterProps {
   academyName: string;
   footerText?: string;
 }
 
-const FALLBACK_VERSION = '2.2.0';
+const FALLBACK_VERSION = '2.3.0';
 
 export function Footer({ academyName, footerText }: FooterProps) {
-  const [appVersion, setAppVersion] = useState(FALLBACK_VERSION);
+  const nativeInfo = typeof window !== 'undefined' ? getInstalledNativeInfo() : null;
+  const [appVersion, setAppVersion] = useState(nativeInfo?.versionName || FALLBACK_VERSION);
+  const [versionCode, setVersionCode] = useState<number | null>(nativeInfo?.versionCode ?? null);
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
+    if (nativeInfo) {
+      setAppVersion(nativeInfo.versionName);
+      setVersionCode(nativeInfo.versionCode);
+      return;
+    }
     let active = true;
     fetch('/api/app-version', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { appVersion?: string } | null) => {
-        if (active && data?.appVersion) {
-          setAppVersion(data.appVersion);
-        }
+      .then((data: { appVersion?: string; versionCode?: number } | null) => {
+        if (!active || !data) return;
+        if (data.appVersion) setAppVersion(data.appVersion);
+        if (typeof data.versionCode === 'number') setVersionCode(data.versionCode);
       })
       .catch(() => {
         // Keep fallback version when offline
@@ -27,7 +35,7 @@ export function Footer({ academyName, footerText }: FooterProps) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [nativeInfo?.versionCode, nativeInfo?.versionName]);
 
   const handleCheckUpdate = () => {
     setChecking(true);
@@ -47,7 +55,8 @@ export function Footer({ academyName, footerText }: FooterProps) {
             className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 font-mono text-amber-300"
             dir="ltr"
           >
-            v{appVersion}
+            Version {appVersion}
+            {versionCode ? ` (${versionCode})` : ''}
           </span>
           <button
             type="button"

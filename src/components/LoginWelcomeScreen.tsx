@@ -5,7 +5,6 @@ import { AuthSessionUser } from '../types/exams';
 import { HERO_THEME_META, SiteConfig } from '../types/platform';
 import { api, setAuthToken } from '../utils/api';
 import { formatPasskeyError, loginWithPasskey } from '../utils/passkey';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface LoginWelcomeScreenProps {
   welcomeMessage: string;
@@ -220,10 +219,6 @@ export function LoginWelcomeScreen({
             </button>
           </div>
         </form>
-
-        <div className="mt-3 rounded-xl bg-slate-900 p-1">
-          <PWAInstallButton variant="login" />
-        </div>
       </div>
 
       <p className="mt-3 text-center text-xs font-semibold text-slate-300/90">

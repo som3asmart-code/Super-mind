@@ -244,3 +244,25 @@ export interface PublicPlatformData {
   siteConfig: SiteConfig;
 }
 
+export interface AppReleaseConfig {
+  versionCode: number;
+  versionName: string;
+  apkDownloadUrl: string;
+  releaseNotes: string;
+  publishedAt: string;
+  minSupportedVersionCode: number;
+  mandatory: boolean;
+  sha256: string;
+}
+
+export interface AppVersionResponse extends AppReleaseConfig {
+  version: string;
+  appVersion: string;
+  updatedAt: number;
+  updateMessage: string;
+  hasServerApk: boolean;
+  serverApkSizeBytes: number;
+  serverApkSha256: string;
+  fcmConfigured: boolean;
+}
+

@@ -86,6 +86,18 @@ interface StoreData {
   messages: ChatMessage[];
   updateNoticeVersion: number;
   updateNoticeMessage: string;
+  release: AppReleaseConfig;
+}
+
+interface AppReleaseConfig {
+  versionCode: number;
+  versionName: string;
+  apkDownloadUrl: string;
+  releaseNotes: string;
+  publishedAt: string;
+  minSupportedVersionCode: number;
+  mandatory: boolean;
+  sha256: string;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -405,6 +417,72 @@ function mergeSiteConfig(base: SiteConfig, raw: unknown): SiteConfig {
 const DEFAULT_WELCOME_MESSAGE =
   'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.';
 
+const DEFAULT_RELEASE_CONFIG: AppReleaseConfig = {
+  versionCode: 3,
+  versionName: '2.3.0',
+  apkDownloadUrl: '/api/app/download-apk',
+  releaseNotes:
+    'نظام تحديث تلقائي مركزي، التحقق من SHA-256، عرض رقم الإصدار من إعدادات Android Gradle، اللوجو الأصلي الواضح، ودعم الرسائل الصوتية بالميكروفون.',
+  publishedAt: new Date().toISOString().slice(0, 10),
+  minSupportedVersionCode: 1,
+  mandatory: false,
+  sha256: '',
+};
+
+function sanitizeReleaseConfig(
+  base: AppReleaseConfig,
+  raw: unknown
+): AppReleaseConfig {
+  if (!raw || typeof raw !== 'object') return { ...base };
+  const input = raw as Record<string, unknown>;
+  const versionCode =
+    typeof input.versionCode === 'number' && Number.isFinite(input.versionCode)
+      ? Math.max(1, Math.min(999999, Math.floor(input.versionCode)))
+      : base.versionCode;
+  const minSupportedVersionCode =
+    typeof input.minSupportedVersionCode === 'number' &&
+    Number.isFinite(input.minSupportedVersionCode)
+      ? Math.max(1, Math.min(versionCode, Math.floor(input.minSupportedVersionCode)))
+      : Math.min(base.minSupportedVersionCode, versionCode);
+  const versionName =
+    typeof input.versionName === 'string' && input.versionName.trim()
+      ? input.versionName.trim().slice(0, 30)
+      : base.versionName;
+
+  let apkDownloadUrl = base.apkDownloadUrl;
+  if (typeof input.apkDownloadUrl === 'string') {
+    const u = input.apkDownloadUrl.trim().slice(0, 400);
+    if (!u || u === '/api/app/download-apk' || /^https:\/\/[^\s]+$/i.test(u)) {
+      apkDownloadUrl = u;
+    }
+  }
+
+  let sha256 = base.sha256;
+  if (typeof input.sha256 === 'string') {
+    const h = input.sha256.trim().toLowerCase();
+    if (!h || /^[a-f0-9]{64}$/.test(h)) {
+      sha256 = h;
+    }
+  }
+
+  return {
+    versionCode,
+    versionName,
+    apkDownloadUrl,
+    releaseNotes:
+      typeof input.releaseNotes === 'string'
+        ? input.releaseNotes.trim().slice(0, 800)
+        : base.releaseNotes,
+    publishedAt:
+      typeof input.publishedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.publishedAt.trim())
+        ? input.publishedAt.trim()
+        : base.publishedAt,
+    minSupportedVersionCode,
+    mandatory: typeof input.mandatory === 'boolean' ? input.mandatory : base.mandatory,
+    sha256,
+  };
+}
+
 function createEmptyStore(): StoreData {
   return {
     ownerHash: null,
@@ -422,6 +500,7 @@ function createEmptyStore(): StoreData {
     messages: [],
     updateNoticeVersion: 0,
     updateNoticeMessage: '',
+    release: { ...DEFAULT_RELEASE_CONFIG },
   };
 }
 
@@ -459,6 +538,7 @@ function loadStore(): StoreData {
         typeof parsed.updateNoticeMessage === 'string'
           ? parsed.updateNoticeMessage.trim().slice(0, 200)
           : '',
+      release: sanitizeReleaseConfig(DEFAULT_RELEASE_CONFIG, parsed.release),
     };
   } catch {
     return createEmptyStore();
@@ -2153,8 +2233,39 @@ app.delete('/api/admin/custom-blocks/:id', requireOwner, (req, res) => {
   res.json({ ok: true, siteConfig: store.siteConfig });
 });
 
-const APP_BASE_VERSION = '2.2.0';
+const APP_BASE_VERSION = '2.3.0';
 const SERVER_BOOT_TS = Date.now();
+const SERVER_APK_PATH = path.resolve(process.cwd(), 'APK_DOWNLOAD', 'app-debug.apk');
+
+let cachedApkMeta: { mtimeMs: number; size: number; sha256: string } | null = null;
+
+function getServerApkInfo(): { exists: boolean; sizeBytes: number; sha256: string } {
+  try {
+    if (!fs.existsSync(SERVER_APK_PATH)) {
+      return { exists: false, sizeBytes: 0, sha256: '' };
+    }
+    const stat = fs.statSync(SERVER_APK_PATH);
+    if (!stat.isFile() || stat.size < 1_048_576) {
+      return { exists: false, sizeBytes: 0, sha256: '' };
+    }
+    if (
+      cachedApkMeta &&
+      cachedApkMeta.mtimeMs === stat.mtimeMs &&
+      cachedApkMeta.size === stat.size
+    ) {
+      return { exists: true, sizeBytes: stat.size, sha256: cachedApkMeta.sha256 };
+    }
+    const digest = crypto.createHash('sha256').update(fs.readFileSync(SERVER_APK_PATH)).digest('hex');
+    cachedApkMeta = { mtimeMs: stat.mtimeMs, size: stat.size, sha256: digest };
+    return { exists: true, sizeBytes: stat.size, sha256: digest };
+  } catch {
+    return { exists: false, sizeBytes: 0, sha256: '' };
+  }
+}
+
+function isFcmConfigured(): boolean {
+  return Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim());
+}
 
 function computeLiveVersionInfo() {
   let buildStamp = SERVER_BOOT_TS;
@@ -2167,9 +2278,25 @@ function computeLiveVersionInfo() {
     buildStamp = SERVER_BOOT_TS;
   }
   const noticeVer = store.updateNoticeVersion || 0;
+  const rel = sanitizeReleaseConfig(DEFAULT_RELEASE_CONFIG, store.release);
+  const apk = getServerApkInfo();
+  const effectiveSha256 = rel.sha256 || (rel.apkDownloadUrl === '/api/app/download-apk' ? apk.sha256 : '');
+
   return {
-    version: `${APP_BASE_VERSION}-${buildStamp}-${noticeVer}`,
-    appVersion: APP_BASE_VERSION,
+    version: `${rel.versionName}-b${rel.versionCode}-${buildStamp}-${noticeVer}`,
+    appVersion: rel.versionName || APP_BASE_VERSION,
+    versionCode: rel.versionCode,
+    versionName: rel.versionName,
+    apkDownloadUrl: rel.apkDownloadUrl,
+    releaseNotes: rel.releaseNotes,
+    publishedAt: rel.publishedAt,
+    minSupportedVersionCode: rel.minSupportedVersionCode,
+    mandatory: rel.mandatory,
+    sha256: effectiveSha256,
+    hasServerApk: apk.exists,
+    serverApkSizeBytes: apk.sizeBytes,
+    serverApkSha256: apk.sha256,
+    fcmConfigured: isFcmConfigured(),
     updatedAt: Math.max(buildStamp, noticeVer),
     updateMessage: store.updateNoticeMessage || '',
   };
@@ -2180,11 +2307,66 @@ app.get('/api/app-version', (_req, res) => {
   res.json(computeLiveVersionInfo());
 });
 
+app.get('/api/app/download-apk', (_req, res) => {
+  const apk = getServerApkInfo();
+  if (!apk.exists) {
+    res.status(404).json({ error: 'ملف APK غير متوفر حالياً على السيرفر.' });
+    return;
+  }
+  const rel = sanitizeReleaseConfig(DEFAULT_RELEASE_CONFIG, store.release);
+  const safeName = rel.versionName.replace(/[^a-zA-Z0-9._-]/g, '') || APP_BASE_VERSION;
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader('Content-Disposition', `attachment; filename="SuperMind-v${safeName}.apk"`);
+  res.setHeader('Content-Length', String(apk.sizeBytes));
+  res.setHeader('X-APK-SHA256', apk.sha256);
+  res.setHeader('Cache-Control', 'no-store');
+  fs.createReadStream(SERVER_APK_PATH).pipe(res);
+});
+
+app.get('/api/admin/release', requireOwner, (_req, res) => {
+  const apk = getServerApkInfo();
+  res.json({
+    release: sanitizeReleaseConfig(DEFAULT_RELEASE_CONFIG, store.release),
+    hasServerApk: apk.exists,
+    serverApkSizeBytes: apk.sizeBytes,
+    serverApkSha256: apk.sha256,
+    fcmConfigured: isFcmConfigured(),
+  });
+});
+
+app.put('/api/admin/release', requireOwner, (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  if (typeof body.apkDownloadUrl === 'string') {
+    const u = body.apkDownloadUrl.trim();
+    if (u && u !== '/api/app/download-apk' && !/^https:\/\/[^\s]+$/i.test(u)) {
+      res.status(400).json({ error: 'رابط تحميل APK يجب أن يبدأ بـ https:// أو يكون /api/app/download-apk.' });
+      return;
+    }
+  }
+  if (typeof body.sha256 === 'string') {
+    const h = body.sha256.trim().toLowerCase();
+    if (h && !/^[a-f0-9]{64}$/.test(h)) {
+      res.status(400).json({ error: 'بصمة SHA-256 يجب أن تتكون من 64 حرفاً سداسي عشري.' });
+      return;
+    }
+  }
+  store.release = sanitizeReleaseConfig(store.release, body);
+  saveStore(store);
+  const apk = getServerApkInfo();
+  res.json({
+    release: store.release,
+    hasServerApk: apk.exists,
+    serverApkSizeBytes: apk.sizeBytes,
+    serverApkSha256: apk.sha256,
+    fcmConfigured: isFcmConfigured(),
+  });
+});
+
 app.post('/api/admin/broadcast-update', requireOwner, (req, res) => {
   const customMsg =
     typeof req.body?.message === 'string' && req.body.message.trim()
       ? req.body.message.trim().slice(0, 180)
-      : 'تم إطلاق تحديث جديد لبرنامج Super Mind! جاري التحديث تلقائياً.';
+      : 'يتوفر تحديث جديد للتطبيق! افتح التحديث الآن للحصول على أحدث المزايا.';
   store.updateNoticeVersion = Date.now();
   store.updateNoticeMessage = customMsg;
   saveStore(store);

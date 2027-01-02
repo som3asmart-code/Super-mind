@@ -9,6 +9,8 @@ import {
   TimedExamConfig,
 } from '../types/exams';
 import {
+  AppReleaseConfig,
+  AppVersionResponse,
   CertificateRecord,
   ChatMessage,
   ChatThreadSummary,
@@ -366,20 +368,34 @@ export const api = {
   getUnreadMessagesCount: () =>
     apiRequest<{ unread: number }>('/api/messages/unread'),
 
-  // App version & update broadcast
-  getAppVersion: () =>
+  // App version & centralized release management
+  getAppVersion: () => apiRequest<AppVersionResponse>('/api/app-version'),
+  adminGetRelease: () =>
     apiRequest<{
-      version: string;
-      appVersion: string;
-      updatedAt: number;
-      updateMessage?: string;
-    }>('/api/app-version'),
+      release: AppReleaseConfig;
+      hasServerApk: boolean;
+      serverApkSizeBytes: number;
+      serverApkSha256: string;
+      fcmConfigured: boolean;
+    }>('/api/admin/release'),
+  adminUpdateRelease: (payload: Partial<AppReleaseConfig>) =>
+    apiRequest<{
+      release: AppReleaseConfig;
+      hasServerApk: boolean;
+      serverApkSizeBytes: number;
+      serverApkSha256: string;
+      fcmConfigured: boolean;
+    }>('/api/admin/release', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
   adminBroadcastUpdate: (message?: string) =>
     apiRequest<{
       ok: boolean;
       version: string;
       appVersion: string;
       updateMessage: string;
+      fcmConfigured: boolean;
     }>('/api/admin/broadcast-update', {
       method: 'POST',
       body: JSON.stringify({ message }),
