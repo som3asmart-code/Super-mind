@@ -109,7 +109,8 @@ function createInitialStore(): LocalStoreData {
   return {
     ownerHash: '',
     requireStudentLogin: true,
-    welcomeMessage: '',
+    welcomeMessage:
+      'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.',
     permissions: { ...DEFAULT_PERMISSIONS },
     siteConfig: { ...DEFAULT_SITE_CONFIG },
     programs: [],

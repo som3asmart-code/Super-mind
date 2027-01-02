@@ -2,6 +2,7 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import express, { NextFunction, Request, Response } from 'express';
 import {
   generateAuthenticationOptions,
@@ -2559,9 +2560,14 @@ app.use('/api', (_req, res) => {
 });
 
 async function startServer() {
-  if (process.env.NODE_ENV !== 'production') {
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const distIndex = path.join(distDir, 'index.html');
+  const disableHmr = process.env.DISABLE_HMR === 'true';
+  const useBuiltDist =
+    process.env.NODE_ENV === 'production' || (disableHmr && fs.existsSync(distIndex));
+
+  if (!useBuiltDist) {
     const { createServer: createViteServer } = await import('vite');
-    const disableHmr = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -2601,10 +2607,87 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const COMPRESSIBLE_MIME: Record<string, string> = {
+      '.html': 'text/html; charset=utf-8',
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.svg': 'image/svg+xml',
+      '.webmanifest': 'application/manifest+json; charset=utf-8',
+    };
+    const gzCache = new Map<string, { mtimeMs: number; raw: Buffer; gz: Buffer }>();
+
+    const readCachedFile = (filePath: string) => {
+      const stat = fs.statSync(filePath);
+      const cached = gzCache.get(filePath);
+      if (cached && cached.mtimeMs === stat.mtimeMs) return cached;
+      const raw = fs.readFileSync(filePath);
+      const gz = zlib.gzipSync(raw, { level: 6 });
+      const entry = { mtimeMs: stat.mtimeMs, raw, gz };
+      gzCache.set(filePath, entry);
+      return entry;
+    };
+
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      if (req.path.startsWith('/api/')) return next();
+      const safeRel = path.normalize(req.path).replace(/^(\.\.(\/|\\|$))+/, '');
+      const candidate = path.join(distDir, safeRel === '/' ? 'index.html' : safeRel);
+      const ext = path.extname(candidate).toLowerCase();
+      const mime = COMPRESSIBLE_MIME[ext];
+      if (!mime || (candidate !== distDir && !candidate.startsWith(distDir + path.sep)) || !fs.existsSync(candidate)) return next();
+      if (fs.statSync(candidate).isDirectory()) return next();
+
+      const entry = readCachedFile(candidate);
+      const isHtml = ext === '.html';
+      const isHashed = /-[A-Za-z0-9_-]{6,}\.(js|css)$/.test(candidate);
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader(
+        'Cache-Control',
+        isHtml
+          ? 'no-cache, must-revalidate'
+          : isHashed
+            ? 'public, max-age=31536000, immutable'
+            : 'public, max-age=3600'
+      );
+      const acceptsGzip = /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+      if (acceptsGzip && entry.raw.length > 512) {
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Content-Length', String(entry.gz.length));
+        res.end(req.method === 'HEAD' ? undefined : entry.gz);
+      } else {
+        res.setHeader('Content-Length', String(entry.raw.length));
+        res.end(req.method === 'HEAD' ? undefined : entry.raw);
+      }
+    });
+
+    app.use(
+      express.static(distDir, {
+        maxAge: '7d',
+        index: false,
+      })
+    );
+
+    app.get('*', (req, res) => {
+      if (!fs.existsSync(distIndex)) {
+        res.status(503).send('App build missing.');
+        return;
+      }
+      const entry = readCachedFile(distIndex);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      const acceptsGzip = /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+      if (acceptsGzip) {
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Content-Length', String(entry.gz.length));
+        res.end(req.method === 'HEAD' ? undefined : entry.gz);
+      } else {
+        res.setHeader('Content-Length', String(entry.raw.length));
+        res.end(req.method === 'HEAD' ? undefined : entry.raw);
+      }
     });
   }
 

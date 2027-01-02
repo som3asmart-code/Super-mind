@@ -23,6 +23,7 @@ const ANNOUNCEMENT_TONES = {
 } as const;
 
 export function LoginWelcomeScreen({
+  welcomeMessage,
   siteConfig,
   onLogoTap,
   onLoginSuccess,
@@ -65,6 +66,9 @@ export function LoginWelcomeScreen({
 
   const theme = HERO_THEME_META[siteConfig.heroTheme] || HERO_THEME_META.navy;
   const activeLogo = siteConfig.logoImage && !logoFailed ? siteConfig.logoImage : DEFAULT_LOGO_SRC;
+  const displayWelcome =
+    (welcomeMessage && welcomeMessage.trim()) ||
+    'أهلاً بكم أولياء الأمور وطلابي الأبطال في برنامج Super Mind بإشراف Miss Fatma Eldeep — فكّر أسرع.. احسب أذكى.';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,6 +147,15 @@ export function LoginWelcomeScreen({
           <p className="mt-0.5 text-xs font-bold text-amber-700 sm:text-sm" dir="ltr">
             {siteConfig.teacherName}
           </p>
+          <p className="mt-1 text-xs font-extrabold text-blue-900">
+            {siteConfig.tagline || 'فكّر أسرع.. احسب أذكى.'}
+          </p>
+
+          <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-center">
+            <p className="text-xs font-semibold leading-relaxed text-slate-700">
+              {displayWelcome}
+            </p>
+          </div>
         </div>
 
         {/* Login Form */}
